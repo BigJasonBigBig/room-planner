@@ -1,6 +1,6 @@
 # Session Notes — 居家空間規劃（room-planner）
 
-更新日期：2026-11-30（目前版本 **v5.3**）
+更新日期：2026-11-30（目前版本 **v5.5**）
 作者：Jason Chuang（BigJasonBigBig）＋ Claude
 
 ---
@@ -38,10 +38,12 @@
 | **v5.1（11/30）** | **參考 AI_3D建模 擴充**：① 平面圖底圖（圖片／PDF）與比例校正、匯入 DXF 自動辨識牆、匯出 DXF　② 我的家具：AI 生成家具、匯入 GLB、整個空間匯出 GLB　③ 漫遊碰撞、3D 點選資訊卡、剖切、地磚尺寸與填縫色、自訂地板圖片、牆面下段、柱子／樑／牆面開洞 |
 | **v5.2（11/30）** | **✨ 幫我設計**：選空間用途、風格、預算、人數與需求，「一鍵自動配置」立即產生 3 個方案（家具擺放、風格配色、地板天花、可加隔間牆與門、依預算自動降級或刪減），預覽比較後一鍵套用（可復原）；或「請 Claude 設計」：自動產生含房間、牆、門窗與家具清單的設計指令，貼回 Claude 的 JSON 即可預覽套用 |
 | **v5.3（11/30）** | **設計規則庫**：上網搜集設計師與專業網站的公開準則（走道、沙發茶几電視距離、床邊與衣櫃前空間、餐桌拉椅、書桌、風水常見禁忌、60-30-10 配色、2026 裝修行情），整理成 23 條附出處的規則；一鍵自動配置改成每種風格試 4 個擺法、用規則評分挑最好的；方案卡顯示「設計檢查」分數與問題；新增「🔍 檢查目前設計」逐條檢查；請 Claude 設計的指令也附上規則 |
+| **v5.4（11/30）** | **程式審查修正**：「幫我設計」預估價補上油漆費、改用含工資雜項的同一口徑（和右側估價完全一致）；底圖／DXF／地板圖片改存 IndexedDB，復原歷史只存參照（不再每步複製大圖），存檔空間不足會提醒；新增**重做**（Ctrl+Y／Ctrl+Shift+Z、↷ 按鈕）；3D 重建會釋放舊的 GPU 資源；門沖床、鏡子對床會被隔間牆擋住、不做天花用樓板色判斷配色；移除重複的 loadScript；圖庫名稱跳脫、匯入的自訂家具資料會檢查；柱子 SVG ID 不再重複；README 改寫並附截圖 |
+| **v5.5（11/30）** | **原始碼分檔**：index.html 拆成 `src/`（外殼、CSS、17 個依功能分的 JS 檔），用 Prettier 排成好讀的格式（約 10,600 行）；新增打包腳本 `build.py`／`build.js`／`build.bat` 合併回單一 index.html；確認合併結果和原本的程式語法樹完全相同，功能不變 |
 
 ---
 
-## 3. 功能清單（v5.3）
+## 3. 功能清單（v5.5）
 
 ### 2D 平面
 - 從左側圖庫**拖曳**或**點一下**加入家具
@@ -170,7 +172,8 @@
 
 ## 4. 技術筆記
 
-- **單檔**：HTML＋CSS＋JS，約 275 KB
+- **原始碼**：`src/index.html`（外殼）＋`src/css/app.css`＋`src/js/01～17-*.js`，用 `python build.py`（或 `node build.js`、雙擊 `build.bat`）合併成根目錄的單一 `index.html`（約 357 KB）；各檔用途見 README 的「開發方式」
+- **部署檔**：根目錄 `index.html`，GitHub Pages 直接使用，不需要任何建置服務
 - **外部函式庫**（都需要連網）：
   - three.js r128（cdnjs）
   - GLTFLoader、GLTFExporter（jsdelivr three@0.128.0，用到時才載入）
@@ -191,9 +194,10 @@
   - `fromAI3D()`：把 AI_3D建模 的座標（mm、Z 上、+Y 朝後）轉成本程式的座標（cm、Y 上、+Z 朝前）
   - 縮圖和俯視圖用另一個小型離屏 renderer 產生（PNG dataURL）
 - **資料儲存**：
-  - `localStorage['room-planner-v1']`：目前的設計（舊存檔用 `migrate()` 相容）
+  - `localStorage['room-planner-v1']`：目前的設計（舊存檔用 `migrate()` 相容）；底圖 `under.src`、DXF `dxf.lines`、地板圖片 `fx.fimg` 只存 `@@IDB:` 標記，實際資料在 IndexedDB `heavy:*`
+  - 復原／重做歷史（各最多 100 步）裡的大型資料用 `@@H` 參照共用，不重複複製
   - `localStorage['room-planner-lib']`：我的家具定義（名稱、尺寸、零件、縮圖）
-  - IndexedDB `room-planner`／store `glb`：GLB 模型檔
+  - IndexedDB `room-planner`／store `glb`：GLB 模型檔、`heavy:under`／`heavy:dxf`／`heavy:fimg`
 - **資料結構**：
   ```
   { room:{w,d,h}, style, floor, wall,
@@ -216,7 +220,9 @@
 
 ## 5. 部署與更新流程
 
-1. Claude 直接更新 `OneDrive - IEIxQNAP\桌面\ai\room-planner\`（GitHub Desktop 的 repo 資料夾）
+- Commit 訊息請寫版本與重點，例如 `v5.4: 修正估價口徑、底圖改存 IndexedDB、加入重做`，日後追問題比較好找
+
+1. Claude 改 `src/` 底下的檔案、執行打包產生 `index.html`，再一起寫進 `OneDrive - IEIxQNAP\桌面\ai\room-planner\`（GitHub Desktop 的 repo 資料夾）；如果自己改了 `src/`，記得先雙擊 `build.bat`
 2. 打開 GitHub Desktop → 填 Summary → **Commit to main**
 3. 按 **Push origin**
 4. 約 1 分鐘後網站更新；手機或電腦要重新整理（Ctrl+F5）
@@ -257,6 +263,7 @@
 ---
 
 ## 8. 下一步候選
+
 
 1. 斜牆、外牆挖洞、房間命名與各房間坪數
 2. 跨裝置同步（雲端儲存或分享連結）

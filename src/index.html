@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>居家空間規劃</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>/*@@CSS@@*/</style>
+</head>
+<body>
+<header>
+  <div><h1>居家空間規劃</h1><p>從圖庫拖曳家具到平面圖，切到 3D 鳥瞰或室內漫遊，右側即時估價</p></div>
+  <div class="tools">
+    <button id="bUndo" title="復原（Ctrl+Z）">↶<span class="lg"> 復原</span></button>
+    <button id="bRedo" title="重做（Ctrl+Y／Ctrl+Shift+Z）">↷<span class="lg"> 重做</span></button>
+    <button id="bDs" class="pri">✨ <span class="lg">幫我</span>設計</button>
+    <button id="bIO">匯出／匯入</button>
+    <button id="bReset">重設範例</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside class="l" id="lib">
+    <div class="sheethd"><b>圖庫</b><button class="shx">完成</button></div>
+    <div class="search"><input id="q" type="search" placeholder="搜尋：床、燈、窗…" aria-label="搜尋家具"></div>
+    <div id="cat"></div>
+  </aside>
+  <section class="stage">
+    <div class="tabs">
+      <button id="t2" class="on">2D 平面</button>
+      <button id="t3">3D 預覽</button>
+      <span class="sep"></span>
+      <button id="bRotL" title="逆時針 ([)" disabled>↺</button><button id="bRotR" title="順時針 (R)" disabled>↻</button><button id="bDup" title="Ctrl+D" disabled>複製</button><button id="bDel" title="Delete" disabled>刪除</button>
+    </div>
+    <div class="view" id="vw2">
+      <div class="float"><button id="mSel" class="on">選取</button><button id="mWall" title="快捷鍵 W">畫牆</button><button id="bPlan" title="匯入平面圖（圖片／PDF／DXF）">平面圖</button><button id="zo2" aria-label="縮小">－</button><button id="zi2" aria-label="放大">＋</button><button id="zf2">適合畫面</button><button id="lyC" class="on">天花物件</button><button id="lyD" class="on">距離標註</button></div>
+      <svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="status" id="st2"></div>
+      <div id="ctx" hidden></div>
+    </div>
+    <div class="view" id="vw3" hidden><div id="v3"></div>
+      <svg id="anno" aria-hidden="true"></svg>
+      <div class="float" id="f3"><button id="b3a">材質標註</button><button id="b3l">線稿</button><button id="b3s">存成模擬圖</button><button id="b3d">簡報</button><button id="b3c">剖切</button><button id="b3k" class="on">碰撞</button></div>
+      <div id="clipBox" class="clipbox" hidden><label>剖切高度 <b id="clipV">130</b> cm<input type="range" id="clipR" min="30" max="260" step="5" value="130"></label></div>
+      <div id="info3" class="info3" hidden></div>
+      <div class="help3" id="h3"></div>
+      <div class="ctl3"><button id="m3o" class="on">鳥瞰</button><button id="m3t">俯視</button><button id="m3w">室內漫遊</button><button id="zIn" aria-label="放大／前進">＋</button><button id="zOut" aria-label="縮小／後退">－</button></div>
+    </div>
+  </section>
+  <aside class="r" id="insp" data-show="obj">
+    <div class="sheethd"><b id="rTitle">物件</b><button class="shx">完成</button></div>
+    <section class="s-obj"><h2>選取的物件</h2><div id="props"></div></section>
+    <section class="s-room">
+      <h2>房間</h2>
+      <div class="row">
+        <label>寬 cm<input id="rw" type="number" min="150" max="8000" step="10"></label>
+        <label>深 cm<input id="rd" type="number" min="150" max="8000" step="10"></label>
+        <label>天花高 cm<input id="rh" type="number" min="200" max="400" step="5"></label>
+      </div>
+      <p class="tip" id="area"></p>
+      <div id="wlist"></div>
+      <label class="f">地板<select id="floor"></select></label>
+      <div class="row" id="tileRow"><label>磚尺寸 cm<select id="fxTile"><option>30</option><option>45</option><option selected>60</option><option>80</option><option>90</option><option>120</option></select></label><label>填縫色<input id="fxGrout" type="color" value="#b8b5af"></label></div>
+      <div class="row"><button id="fxImgB">上傳地板圖片</button><input type="file" id="fxImg" accept="image/*" hidden></div>
+      <label class="f">牆色<input id="wall" type="color"></label>
+      <div class="row"><label>牆面下段 cm<input id="fxWh" type="number" min="0" max="200" step="5" placeholder="0＝不做"></label><label>下段色<input id="fxWc" type="color"></label><label>下段材質<select id="fxWm"><option value="wood">木作</option><option value="paint">油漆</option><option value="tile">壁磚</option></select></label></div>
+      <label class="f">天花板<select id="ceil"><option value="flat">平頂天花</option><option value="cove">間接照明天花</option><option value="none">不做天花（原樓板）</option></select></label>
+      <label class="f">天花色<input id="ceilc" type="color"></label>
+      <h2>平面圖</h2>
+      <div id="planBox"></div>
+      <input type="file" id="planFile" accept="image/*,.pdf,.dxf" hidden>
+      <details class="more"><summary>材質說明（3D 標註用）</summary>
+        <label class="f">地板<input id="nFloor"></label><label class="f">牆面<input id="nWall"></label><label class="f">天花<input id="nCeil"></label><label class="f">隔間牆<input id="nPw"></label>
+      </details>
+    </section>
+    <section class="s-room">
+      <h2>風格（套用會改牆色、地板、天花與家具配色）</h2>
+      <div class="styles" id="styles"></div>
+      <p class="tip" id="stip"></p>
+    </section>
+    <section class="s-est">
+      <h2>估價</h2>
+      <div id="est"></div>
+      <div class="unit">
+        <label>地板 元/坪<input id="pf" type="number" min="0" step="100"></label>
+        <label>天花 元/坪<input id="pc" type="number" min="0" step="100"></label>
+        <label>隔間牆 元/坪<input id="pw" type="number" min="0" step="100"></label>
+        <label>油漆 元/坪<input id="pp" type="number" min="0" step="50"></label>
+        <label>工資雜項 %<input id="pm" type="number" min="0" max="100" step="1"></label>
+      </div>
+      <p class="note">單價皆為參考值，請依實際報價修改；設計會自動存在這個瀏覽器。</p>
+    </section>
+  </aside>
+</div>
+<dialog id="dlg">
+  <h2 style="margin-top:0">匯出／匯入設計</h2>
+  <p class="tip">複製下方文字即可備份；貼上別的設計再按「載入」。</p>
+  <textarea id="io"></textarea>
+  <div class="row" style="margin-top:10px"><button id="ioCopy">複製</button><button id="ioLoad">載入</button><button id="ioClose">關閉</button></div>
+  <h2>檔案</h2>
+  <div class="row"><button id="ioSave">下載專案檔</button><button id="ioOpen">開啟專案檔</button><button id="ioDxf">匯出 DXF</button><button id="ioGlb">匯出 3D（GLB）</button></div>
+  <input type="file" id="projFile" accept=".json,.rplan" hidden>
+  <p class="tip">下載與匯出要在 GitHub 網址版本或直接開啟 index.html 才能用。</p>
+</dialog>
+<dialog id="calDlg"><h2 style="margin-top:0">校正比例</h2><p class="tip">你剛剛點的兩點之間，實際長度是多少？</p>
+  <label class="f">實際長度<input id="calLen" type="number" min="1" step="1" placeholder="例如 300"></label>
+  <select id="calUnit" style="margin:4px 0"><option value="1">公分 cm</option><option value="0.1">公釐 mm</option><option value="100">公尺 m</option></select>
+  <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="calFit" checked style="width:22px;min-height:0;height:22px"> 房間大小改成平面圖範圍</label>
+  <div class="row"><button id="calOk">套用</button><button id="calCancel">取消</button></div></dialog>
+<dialog id="aiDlg"><h2 style="margin-top:0">AI 生成家具</h2>
+  <div class="cu-w"><div>
+    <label class="f">名稱<input id="aiN" placeholder="例如：胡桃木懸浮電視櫃"></label>
+    <label class="f">想要的樣子<textarea id="aiD" rows="3" placeholder="例如：懸浮式，兩個抽屜加一格開放層架，黑色細把手"></textarea></label>
+    <div class="row"><label>寬 cm<input id="aiW" type="number" min="5" value="120"></label><label>深 cm<input id="aiDd" type="number" min="5" value="50"></label><label>高 cm<input id="aiH" type="number" min="5" value="75"></label><label>價格<input id="aiP" type="number" min="0" step="100" value="0"></label></div>
+    <p class="tip">① 按「複製指令」貼給 Claude，或按「在 Claude 開啟」　② 把 Claude 回覆的 JSON 貼到下面　③ 預覽沒問題就加入。也可以直接貼 AI_3D建模 的 model.json。</p>
+    <div class="row"><button id="aiCopy">複製指令</button><button id="aiOpen">在 Claude 開啟</button></div>
+    <textarea id="aiJ" rows="6" placeholder="把 Claude 回覆的 JSON 貼在這裡"></textarea>
+    <div class="row" style="margin-top:6px"><button id="aiPrev">預覽</button><button id="aiEx">看範例</button></div>
+  </div><div><img id="aiImg" alt="預覽"><p id="aiInfo" class="tip">貼上 JSON 後按「預覽」</p><p class="tip">在預覽圖上左右拖曳可以轉動。</p></div></div>
+  <div class="row" style="margin-top:10px"><button id="aiAdd" class="pri">加入我的家具</button><button id="aiClose">關閉</button></div></dialog>
+<dialog id="dsDlg"><h2 style="margin-top:0">✨ 幫我設計</h2><p class="tip" id="dsRoom"></p>
+  <div class="row"><label>空間用途<select id="dsType"></select></label><label>風格<select id="dsStyle"></select></label></div>
+  <div class="row"><label>總預算 NT$<input id="dsBud" type="number" min="0" step="10000" placeholder="不限"></label><label>使用人數<input id="dsPpl" type="number" min="1" max="10" value="2"></label></div>
+  <div class="chips" id="dsNeeds"></div>
+  <div class="chips"><label class="chip"><input type="checkbox" id="dsWalls">可以幫我加隔間牆和門</label><label class="chip"><input type="checkbox" id="dsKeep">保留現有家具</label></div>
+  <label class="f">其他想法<textarea id="dsIdea" rows="2" placeholder="例如：想放鋼琴、要有閱讀角、貓跳台、沙發不要背對門"></textarea></label>
+  <div class="row" style="margin-top:8px"><button id="dsAuto" class="pri">⚡ 一鍵自動配置（3 個方案）</button><button id="dsAsk">💬 請 Claude 設計</button><button id="dsChkB">🔍 檢查目前設計</button></div>
+  <div id="dsAskBox" hidden><p class="tip">① 按「複製設計指令」貼給 Claude（或按「在 Claude 開啟」）② 把 Claude 回覆的 JSON 貼到下面，會自動顯示方案。指令裡已經附上房間尺寸、牆、門窗位置和可用的家具清單。</p>
+    <div class="row"><button id="dsCopy">複製設計指令</button><button id="dsOpen">在 Claude 開啟</button></div>
+    <textarea id="dsJ" rows="4" placeholder="把 Claude 回覆的 JSON 貼在這裡"></textarea><div class="row" style="margin-top:6px"><button id="dsPrev">顯示方案</button></div></div>
+  <div id="dsRes"></div>
+  <div id="dsKb"></div>
+  <div class="row" style="margin-top:10px"><button id="dsClose">關閉</button></div></dialog>
+<dialog id="glDlg"><h2 style="margin-top:0">匯入 3D 模型</h2>
+  <div class="cu-w"><div>
+    <label class="f">名稱<input id="glN"></label>
+    <label class="f">模型單位<select id="glU"><option value="auto">自動判斷</option><option value="100">公尺 m</option><option value="1">公分 cm</option><option value="0.1">公釐 mm</option><option value="2.54">英吋 inch</option></select></label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="glZ" style="width:22px;min-height:0;height:22px"> 模型是 Z 軸朝上（SketchUp、AI_3D建模、CAD 常見）</label>
+    <div class="row"><button id="glR">轉 90°（讓正面朝前）</button><label>價格<input id="glP" type="number" min="0" step="100" value="0"></label></div>
+    <p class="tip">模型會存在這個瀏覽器裡，下載專案檔時也會一起打包。</p>
+  </div><div><img id="glImg" alt="預覽"><p id="glInfo" class="tip"></p></div></div>
+  <div class="row" style="margin-top:10px"><button id="glAdd" class="pri">加入我的家具</button><button id="glClose">關閉</button></div></dialog>
+<input type="file" id="glbFile" accept=".glb,.gltf,model/gltf-binary" hidden>
+<nav class="mbar" aria-label="手機選單">
+  <button data-sh="lib"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>圖庫</button>
+  <button data-sh="obj" id="mbObj"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>物件</button>
+  <button data-sh="room"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/></svg>房間</button>
+  <button data-sh="est"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>估價</button>
+</nav>
+<div id="deck" hidden>
+  <div class="dk-head"><input id="dkTitle" aria-label="簡報標題"><div class="dk-act"><button id="dkPrint">列印／存成 PDF</button><button id="dkClose">關閉</button></div></div>
+  <p class="dk-note">每個視角左邊是模擬圖、右邊是材質解說。標題和圖說可以直接點文字修改；材質說明請在各家具的設定裡改。</p>
+  <div id="dkBody"></div>
+</div>
+<div id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>/*@@JS@@*/</script>
+</body>
+</html>
