@@ -2,7 +2,9 @@
 
 自己家用的室內設計網頁工具：2D 平面配置、3D 預覽與室內漫遊、估價、風格配色，還能請 AI 幫忙設計。整個程式就是一個 `index.html`，手機和電腦都能直接開，不用安裝。
 
-**線上使用**：https://bigjasonbigbig.github.io/room-planner/
+**線上使用**：https://bigjasonbigbig.github.io/room-planner/（iPhone 用 Safari 打開 →「分享」→「加入主畫面」，就會有 App 圖示，打開是全螢幕）
+
+<img src="icons/icon-512.png" width="96" alt="App 圖示">
 
 ![2D 平面配置](docs/screenshot-2d.jpg)
 ![3D 鳥瞰預覽](docs/screenshot-3d.jpg)
@@ -36,6 +38,7 @@ python build.py --check  # 只檢查 index.html 是不是最新的
 
 | 檔案 | 內容 |
 |---|---|
+| `icons/`、`manifest.webmanifest` | App 圖示（iPhone 主畫面、Android、瀏覽器分頁）與安裝設定，原始圖是 `icons/icon.svg` |
 | `src/index.html` | 頁面外殼（版面、對話框），裡面的 `/*@@CSS@@*/`、`/*@@JS@@*/` 會被換成下面的內容 |
 | `src/css/app.css` | 所有樣式 |
 | `src/js/01-catalog.js` | 家具庫、分類、地板／天花／風格資料 |
