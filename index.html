@@ -47,6 +47,9 @@ details.grp summary small{color:var(--mut);font-weight:400;margin-left:6px}
 .clipbox{position:absolute;left:12px;top:56px;z-index:5;background:var(--panel);border-radius:10px;padding:6px 10px;box-shadow:0 4px 16px #0002;font-size:13px}.clipbox input{width:180px;display:block}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}button.pri:hover{filter:brightness(1.08)}
 #dsIdea{height:56px!important;min-height:0}#dsDlg label.f{align-items:flex-start}
+.dsScore{display:inline-block;align-self:flex-start;padding:2px 10px;border-radius:999px;font-size:13px;margin-top:4px}.dsScore b{font-size:16px}.dsScore.sa{background:#e3f4ea;color:#1f6b3f}.dsScore.sb{background:#fdf1dc;color:#8a5a00}.dsScore.sc{background:#fbe4e1;color:#a5281b}
+.dsChk{list-style:none;padding:0!important;margin:4px 0 8px!important}.dsChk li{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline;margin:3px 0}.dsChk i{font-style:normal;width:16px;flex:none;font-weight:700}.dsChk .ok i{color:#2e7d4f}.dsChk .warn i{color:#c78100}.dsChk .bad i{color:#c0392b}.dsChk .minor i{color:var(--mut)}.dsChk small{flex-basis:100%;padding-left:22px;color:var(--mut)}
+.dsFull{grid-column:1/-1}.kb{margin-top:12px;font-size:13px}.kb summary{cursor:pointer;font-weight:600}.kb h4{margin:10px 0 4px}.kb ul{margin:0;padding-left:18px}.kb li{margin:3px 0}.kb .src{color:var(--mut);font-size:12px}.kb .src a{color:var(--acc)}
 #dsDlg{max-width:980px;width:calc(100vw - 24px)}#dsJ{width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,monospace;height:90px!important;min-height:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer;background:var(--soft)}
 .chip input{width:16px;height:16px;min-height:0;margin:0}.chip:has(input:checked){border-color:var(--acc);background:var(--panel);color:var(--acc)}
@@ -284,11 +287,12 @@ dialog{width:94vw}
   <div class="chips" id="dsNeeds"></div>
   <div class="chips"><label class="chip"><input type="checkbox" id="dsWalls">可以幫我加隔間牆和門</label><label class="chip"><input type="checkbox" id="dsKeep">保留現有家具</label></div>
   <label class="f">其他想法<textarea id="dsIdea" rows="2" placeholder="例如：想放鋼琴、要有閱讀角、貓跳台、沙發不要背對門"></textarea></label>
-  <div class="row" style="margin-top:8px"><button id="dsAuto" class="pri">⚡ 一鍵自動配置（3 個方案）</button><button id="dsAsk">💬 請 Claude 設計</button></div>
+  <div class="row" style="margin-top:8px"><button id="dsAuto" class="pri">⚡ 一鍵自動配置（3 個方案）</button><button id="dsAsk">💬 請 Claude 設計</button><button id="dsChkB">🔍 檢查目前設計</button></div>
   <div id="dsAskBox" hidden><p class="tip">① 按「複製設計指令」貼給 Claude（或按「在 Claude 開啟」）② 把 Claude 回覆的 JSON 貼到下面，會自動顯示方案。指令裡已經附上房間尺寸、牆、門窗位置和可用的家具清單。</p>
     <div class="row"><button id="dsCopy">複製設計指令</button><button id="dsOpen">在 Claude 開啟</button></div>
     <textarea id="dsJ" rows="4" placeholder="把 Claude 回覆的 JSON 貼在這裡"></textarea><div class="row" style="margin-top:6px"><button id="dsPrev">顯示方案</button></div></div>
   <div id="dsRes"></div>
+  <div id="dsKb"></div>
   <div class="row" style="margin-top:10px"><button id="dsClose">關閉</button></div></dialog>
 <dialog id="glDlg"><h2 style="margin-top:0">匯入 3D 模型</h2>
   <div class="cu-w"><div>
@@ -1553,6 +1557,136 @@ function info3(e,it,kind){const el=$('info3'),r=$('vw3').getBoundingClientRect()
     h=`<b>${n}</b><div>${esc(note)}</div>${k==='floor'&&S.floor==='tile'?`<div>磚 ${fx.tile}×${fx.tile} cm · 填縫 <i style="background:${fx.grout}"></i></div>`:''}${(k==='wall'||k==='pwall')&&fx.wh>0?`<div>下段 ${fx.wh} cm <i style="background:${fx.wc}"></i>${fx.wm==='wood'?'木作':fx.wm==='tile'?'壁磚':'油漆'}</div>`:''}<div class="row"><button data-i3="x">關閉</button></div>`}
   el.innerHTML=h;el.hidden=false;const x=clamp(e.clientX-r.left+12,6,r.width-250),y=clamp(e.clientY-r.top+12,6,r.height-170);el.style.left=x+'px';el.style.top=y+'px'}
 
+/* ================= 設計規則庫（網路上設計師與專業文章的公開準則） ================= */
+const KB_SRC={
+  liv:['LINE TODAY｜客廳尺寸全攻略（100室內設計）','https://today.line.me/tw/v2/article/LXjg5vM'],
+  tv:['LINE TODAY｜電視尺寸與觀看距離','https://today.line.me/tw/v2/article/x2nxKn1'],
+  flow:['LINE TODAY｜動線設計走道黃金尺寸','https://today.line.me/tw/v3/article/l2Rwo3v'],
+  prol:['PRO360｜客廳尺寸','https://www.pro360.com.tw/guide/living_room_size'],
+  sofa:['LINE TODAY｜沙發擺放與風水','https://today.line.me/tw/v3/article/JPn66wq'],
+  bed:['LINE TODAY｜3–5 坪臥室規劃','https://today.line.me/tw/v2/article/MLwevDw'],
+  night:['LINE TODAY｜床頭櫃與床邊走道','https://today.line.me/tw/v3/article/PGDrwL7'],
+  prob:['PRO360｜12 個臥室裝潢地雷','https://www.pro360.com.tw/guide/bedroom_design_mistakes'],
+  ward:['UPTOGO｜床旁邊可以放衣櫃嗎','https://uptogo.com.tw/?p=585791'],
+  fs:['Dcard｜房間風水禁忌一次看','https://www.dcard.tw/f/house_purchase/p/261854049'],
+  fs2:['LINE TODAY｜臥室風水','https://today.line.me/tw/v3/article/5y1gYRv'],
+  lowes:["Lowe's｜How to Arrange Furniture",'https://www.lowes.com/n/how-to/arrange-furniture'],
+  houzz:['Houzz｜How to Create Better Flow in Your Home','https://www.houzz.com/magazine/how-to-create-better-flow-in-your-home-stsetivw-vs~51694654'],
+  apt:['Apartment Therapy｜Proper Furniture Spacing','https://www.apartmenttherapy.com/dimensions-to-follow-proper-furniture-spacing-basics-149156'],
+  hg:['Homes & Gardens｜Living room clearances','https://www.homesandgardens.com/interior-design/living-rooms/a-guide-to-living-room-clearances-measurements-and-spacing'],
+  coo:['Coohom｜Space planning rules for small living rooms','https://www.coohom.com/article/interior-design-space-planning-rules-for-small-living-rooms'],
+  desk:['UPTOGO｜書桌規格','https://uptogo.com.tw/居家/書桌規格？/'],
+  gvm:['遠見｜書桌尺寸','https://www.gvm.com.tw/article/104379'],
+  office:['PRO360｜客廳書房','https://www.pro360.com.tw/guide/photoai_living_room_office'],
+  deskfs:['LINE TODAY｜書桌風水','https://today.line.me/tw/v2/article/KDewe0'],
+  color:['LINE TODAY｜臥室配色比例 60:30:10','https://today.line.me/tw/v2/amp/article/kEvXO3w'],
+  bhg:['BHG｜The 60-30-10 rule','https://www.bhg.com.au/60-30-10-rule'],
+  cost:['方格子｜2026 年裝修要花多少錢','https://vocus.cc/article/6a3defb9fd8978000197509e'],
+  trend:['LINE TODAY｜2026 居家裝修趨勢','https://today.line.me/tw/v3/article/qoLYBwk']};
+const DS_KB=[
+  {id:'walk',c:'動線',t:'從門口要能走到每件主要家具；一人通行 60–90 cm，主要走道 90 cm 以上，兩人錯身 110–120 cm',s:['liv','flow','hg']},
+  {id:'gap',c:'動線',t:'大件家具之間留 60–90 cm 走道，不要只剩一條縫',s:['hg','coo']},
+  {id:'sofaTable',c:'客廳',t:'沙發與茶几之間約 30–45 cm，方便伸手也好蹲下拿東西',s:['tv','coo']},
+  {id:'tableTv',c:'客廳',t:'茶几到電視櫃留 75–120 cm 走道',s:['tv','flow']},
+  {id:'view',c:'客廳',t:'觀看距離：4K 電視約「吋數×3」cm 起、1080p 約「吋數×4」cm（50 吋 4K 約 150 cm 起）；一般客廳 2–4 m 最常見，太遠就選大一點的電視',s:['tv','liv']},
+  {id:'rug',c:'客廳',t:'地毯比沙發兩側各多 20–30 cm，至少壓到沙發前腳',s:['prol','liv']},
+  {id:'sofaWall',c:'客廳',t:'沙發長度約背牆的 2/3～3/4，兩側各留 10–20 cm',s:['prol','coo']},
+  {id:'sofaBack',c:'客廳',t:'沙發背靠實牆、不要正對大門（「靠山」，坐起來比較有安全感）',s:['sofa']},
+  {id:'bedSide',c:'臥室',t:'床邊走道至少 60 cm（60–65 cm，有空間可到 90 cm）；床尾也留 60 cm',s:['bed','night','prob']},
+  {id:'wardrobe',c:'臥室',t:'平開門衣櫃前留 90–100 cm；推拉門 45–60 cm、摺疊門 60–75 cm',s:['ward']},
+  {id:'bedDoor',c:'臥室',t:'避免房門正對床（門沖床）；床與開門處之間約 90 cm',s:['fs','lowes']},
+  {id:'bedWin',c:'臥室',t:'床頭不要靠窗（西曬、噪音、冷風），最好靠實牆',s:['fs','fs2']},
+  {id:'beam',c:'臥室',t:'床頭上方避免有樑（樑壓床），可移床或包樑',s:['fs','fs2']},
+  {id:'mirror',c:'臥室',t:'鏡子不要正對床，放床側或整合進衣櫃',s:['fs','fs2']},
+  {id:'smallBed',c:'臥室',t:'臥室小於 3 坪建議單人床，大於 3 坪再放雙人床',s:['bed']},
+  {id:'acBed',c:'臥室',t:'冷氣不要直吹床頭',s:['fs']},
+  {id:'dining',c:'餐廳',t:'餐桌到牆或櫃子留 90–100 cm，拉椅入座後背後還能讓人通過',s:['flow','houzz','apt']},
+  {id:'seat',c:'餐廳',t:'每人用餐寬度約 60 cm',s:['houzz']},
+  {id:'desk',c:'書房',t:'書桌寬至少 100 cm（120–150 cm 較好），深 60 cm；放大螢幕要 70–80 cm',s:['desk','gvm']},
+  {id:'deskPos',c:'書房',t:'書桌靠窗採光好；不要放在房間正中央，椅背最好有靠',s:['office','deskfs']},
+  {id:'color',c:'配色',t:'60-30-10 配色：牆地天花 60%、主要家具 30%、點綴 10%；地面顏色比天花深，空間才不會頭重腳輕',s:['color','bhg']},
+  {id:'budget',c:'預算',t:'2026 年中古屋全室翻新每坪常見 10–15 萬；新成屋常見總預算 50–80 萬',s:['cost']},
+  {id:'trend',c:'風格',t:'2026 熱門：日式北歐（Japandi）、侘寂、溫暖新極簡；米色與大地色為主調',s:['trend']}];
+const kbT=id=>(DS_KB.find(r=>r.id===id)||{}).t||'';
+/* ---- world for checking: a plan preview or the current design ---- */
+function dsWorld(plan){const W=S.room.w,D=S.room.d,keepF=plan?$('dsKeep').checked:true;
+  const items=plan?[...S.items.filter(i=>DS_KEEP(i.type)||(keepF&&!DS_KEEP(i.type))).map(i=>({...i})),...plan.items.map((i,k)=>({id:-100-k,h:CAT[i.type].h,elev:CAT[i.type].e||0,...i}))]:S.items.map(i=>({...i}));
+  const wl=w=>{const t=w.t||12,hz=Math.abs(w.y1-w.y2)<Math.abs(w.x1-w.x2);return hz?[Math.min(w.x1,w.x2),w.y1-t/2,Math.max(w.x1,w.x2),w.y1+t/2]:[w.x1-t/2,Math.min(w.y1,w.y2),w.x1+t/2,Math.max(w.y1,w.y2)]};
+  return{W,D,items,walls:[...S.walls,...((plan&&plan.walls)||[])].map(wl),floor:plan?plan.floor:S.floor,ceilC:S.ceil.color,wallC:plan?plan.wall:S.wall,cost:plan?plan.cost:null}}
+const SOLID=it=>MOUNT(it.type)==='f'&&!isRug(it.type)&&!isOpen(it.type)&&(it.h||CAT[it.type].h)>=25;
+const R_=it=>dsRect(it.x,it.y,it.w,it.d,((Math.round((it.rot||0)/90)*90)%360+360)%360);
+const gapR=(a,b)=>{const dx=Math.max(0,a[0]-b[2],b[0]-a[2]),dy=Math.max(0,a[1]-b[3],b[1]-a[3]);return dx&&dy?Math.hypot(dx,dy):dx+dy};
+const T_=(it,...k)=>k.includes(it.type),SOFA=['sofa','sofa2','sofaL','chaise'],BEDS=['bed','bedK','bedS','bed3','wallbed'],WARD=['ward','wardS','storage'],TABLES=['dining','dining6','diningR','otable'],DESKS=['desk','standing','deskL','kdesk'];
+const fr_=it=>FDIR[((Math.round((it.rot||0)/90)*90)%360+360)%360]||[0,1];
+/* free distance from a rect side to the nearest obstacle (walls, room edge, solid items) */
+function sideGap(w,r,dir,ign,maxD=300){const[dx,dy]=dir,obs=[...w.walls,...w.items.filter(o=>SOLID(o)&&!ign.includes(o)).map(R_)];let best=maxD;
+  const band=dx?[dx>0?r[2]:r[0]-maxD,r[1]+2,dx>0?r[2]+maxD:r[0],r[3]-2]:[r[0]+2,dy>0?r[3]:r[1]-maxD,r[2]-2,dy>0?r[3]+maxD:r[1]];
+  const edge=dx>0?w.W-r[2]:dx<0?r[0]:dy>0?w.D-r[3]:r[1];best=Math.min(best,edge);
+  obs.forEach(o=>{if(!dsOv(band,o,0))return;const g=dx>0?o[0]-r[2]:dx<0?r[0]-o[2]:dy>0?o[1]-r[3]:r[1]-o[3];if(g>=-0.5)best=Math.min(best,Math.max(0,g))});return Math.round(best)}
+/* walkability: grid BFS from the entrance doors (person ≈ 50 cm wide) */
+function walkGrid(w){const c=10,nx=Math.ceil(w.W/c),ny=Math.ceil(w.D/c),g=new Uint8Array(nx*ny),inf=22;
+  const mark=(r,v)=>{for(let j=Math.max(0,Math.floor((r[1]-inf)/c));j<Math.min(ny,Math.ceil((r[3]+inf)/c));j++)for(let i=Math.max(0,Math.floor((r[0]-inf)/c));i<Math.min(nx,Math.ceil((r[2]+inf)/c));i++)g[j*nx+i]=v};
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const x=i*c+c/2,y=j*c+c/2;if(x<inf||y<inf||x>w.W-inf||y>w.D-inf)g[j*nx+i]=1}
+  w.walls.forEach(r=>mark(r,1));w.items.filter(SOLID).forEach(it=>mark(R_(it),1));
+  const doors=w.items.filter(it=>isDoorL(it.type)||T_(it,'hidDoor','hole','door2','balcony','fold'));
+  doors.forEach(it=>{const f=fr_(it),hz=!f[0],r=hz?[it.x-it.w/2+12,it.y-40,it.x+it.w/2-12,it.y+40]:[it.x-40,it.y-it.w/2+12,it.x+40,it.y+it.w/2-12];for(let j=Math.max(0,Math.floor(r[1]/c));j<Math.min(ny,Math.ceil(r[3]/c));j++)for(let i=Math.max(0,Math.floor(r[0]/c));i<Math.min(nx,Math.ceil(r[2]/c));i++){const x=i*c+c/2,y=j*c+c/2;if(x>4&&y>4&&x<w.W-4&&y<w.D-4&&!w.items.some(o=>SOLID(o)&&dsOv([x-1,y-1,x+1,y+1],R_(o),-8)))g[j*nx+i]=0}});
+  const ent=doors.filter(it=>Math.min(it.x,it.y,w.W-it.x,w.D-it.y)<25),seen=new Uint8Array(nx*ny),q=[];
+  const push=(x,y)=>{const i=Math.floor(x/c),j=Math.floor(y/c);if(i<0||j<0||i>=nx||j>=ny)return;const k=j*nx+i;if(!g[k]&&!seen[k]){seen[k]=1;q.push(k)}};
+  if(ent.length)ent.forEach(it=>{const f=fr_(it);for(let s=10;s<=70;s+=10)push(it.x+f[0]*s,it.y+f[1]*s)});
+  else{const lab=new Int32Array(nx*ny).fill(-1);let bestS=-1,bestN=0;for(let s0=0;s0<g.length;s0++){if(g[s0]||lab[s0]>=0)continue;const qq=[s0];lab[s0]=s0;for(let h=0;h<qq.length;h++){const k=qq[h],i=k%nx,j=(k/nx)|0;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=nx||b>=ny)continue;const kk=b*nx+a;if(!g[kk]&&lab[kk]<0){lab[kk]=s0;qq.push(kk)}}}if(qq.length>bestN){bestN=qq.length;bestS=s0}}if(bestS>=0){seen[bestS]=1;q.push(bestS)}}
+  for(let h=0;h<q.length;h++){const k=q[h],i=k%nx,j=(k/nx)|0;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=nx||b>=ny)continue;const kk=b*nx+a;if(!g[kk]&&!seen[kk]){seen[kk]=1;q.push(kk)}}}
+  const ok=(x,y)=>{for(let r=0;r<=35;r+=5)for(const[a,b]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const i=Math.floor((x+a)/c),j=Math.floor((y+b)/c);if(i>=0&&j>=0&&i<nx&&j<ny&&seen[j*nx+i])return true}return false};
+  return{ok,hasEnt:ent.length>0,n:q.length}}
+function dsCheck(w){const out=[],add=(id,lv,msg)=>out.push({id,lv,msg}),its=w.items,area=w.W*w.D/1e4,ping=area/3.3058;
+  const by=ts=>its.filter(i=>ts.includes(i.type)),nm=it=>CAT[it.type].n;
+  /* walkability */
+  const G=walkGrid(w),targets=[],pt=(it,f,l)=>{const d=fr_(it),r=[-d[1],d[0]];return[it.x+d[0]*f+r[0]*l,it.y+d[1]*f+r[1]*l]};by(SOFA).forEach(it=>targets.push([it,[pt(it,it.d/2+30,0),pt(it,it.d/2+30,it.w/2),pt(it,it.d/2+30,-it.w/2),pt(it,it.d/2+30,it.w/2+30),pt(it,it.d/2+30,-it.w/2-30)]]));by(BEDS.concat(['bunk'])).forEach(it=>targets.push([it,[along(it,it.w/2+30),along(it,-it.w/2-30),ahead(it,it.d/2+30)]]));
+  by(DESKS).forEach(it=>targets.push([it,[pt(it,it.d/2+90,0),pt(it,it.d/2+40,it.w/2+10),pt(it,it.d/2+40,-it.w/2-10),pt(it,it.d/2+40,0)]]));by(WARD.concat(['hidWard','shoe','fridge','fridge2','kitchen'])).forEach(it=>targets.push([it,[ahead(it,it.d/2+35)]]));
+  by(TABLES).forEach(it=>targets.push([it,[ahead(it,it.d/2+60),ahead(it,-it.d/2-60),along(it,it.w/2+60),along(it,-it.w/2-60)]]));
+  if(targets.length){const bad=targets.filter(([it,ps])=>!ps.some(p=>G.ok(p[0],p[1])));if(bad.length)add('walk','bad',`${[...new Set(bad.map(b=>nm(b[0])))].join('、')} 從${G.hasEnt?'門口':'房間'}走不過去（走道小於約 50 cm 或被擋住）`);else add('walk','ok',G.hasEnt?'從門口可以走到每一件主要家具':'主要家具之間都走得到')}
+  /* tight gaps between big pieces */
+  const big=its.filter(i=>SOLID(i)&&i.w*i.d>=2500&&!T_(i,'chair','stool','office','gaming','kchair','night','side','sideSq','lamp','plant','plantS','plantL','vase','ottoman','trash','purifier','dehum','sfan','arclamp','speaker','coat','benchB','bench')),tight=[];
+  for(let a=0;a<big.length;a++)for(let b=a+1;b<big.length;b++){const g=gapR(R_(big[a]),R_(big[b]));if(g>2&&g<45){const pr=[big[a].type,big[b].type],GRP=[...SOFA,'arm','accent','coffee','beanbag'];if(pr.every(t=>GRP.includes(t)))continue;const A=big[a],B=big[b];if(Array.from({length:19},(_,i)=>(i+1)/20).some(k=>{const x=A.x+(B.x-A.x)*k,y=A.y+(B.y-A.y)*k;return w.walls.some(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])}))continue;tight.push(`${nm(big[a])}↔${nm(big[b])} ${Math.round(g)} cm`)}}
+  if(big.length>1)add('gap',tight.length?'warn':'ok',tight.length?'太擠：'+tight.slice(0,3).join('、')+(tight.length>3?'…':''):'大件家具之間的距離都夠');
+  /* living */
+  by(SOFA).forEach(s=>{const sr=R_(s),f=fr_(s),ct=by(['coffee','sideSq']).filter(t=>gapR(sr,R_(t))<120).sort((a,b)=>gapR(sr,R_(a))-gapR(sr,R_(b)))[0],tv=by(['tv','tvwall']).sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y))[0];
+    if(ct){const g=Math.round(gapR(sr,R_(ct)));add('sofaTable',g>=25&&g<=50?'ok':'warn',`沙發到茶几 ${g} cm${g<25?'，太近不好走':g>50?'，有點遠，伸手拿不到':''}`)}
+    if(ct&&tv){const g=Math.round(gapR(R_(ct),R_(tv)));add('tableTv',g>=75?'ok':g>=60?'warn':'bad',`茶几到電視櫃 ${g} cm${g<75?'，建議 75 cm 以上':''}`)}
+    if(tv){const d=Math.round(Math.abs((tv.x-s.x)*f[0]+(tv.y-s.y)*f[1])-(tv.d||45)/2);add('view',d>=180&&d<=400?'ok':d>=150&&d<=480?'warn':'bad',`觀看距離約 ${Math.round(d/10)/10} m${d<180?'，偏近（適合 55 吋以下的 4K 電視）':d>400?'，偏遠，建議 75 吋以上的電視或把沙發往前':d>300?'，適合 65 吋以上的電視':'，適合 55–65 吋電視'}`)}
+    const fp0=ahead(s,s.d/2+30),rg=by(['rug','rugR']).find(r=>dsOv(R_(r),[fp0[0]-20,fp0[1]-20,fp0[0]+20,fp0[1]+20],0));
+    if(rg){const rw=(rg.rot%180)===(s.rot%180)?rg.w:rg.d;add('rug',rw>=s.w+20?'ok':'warn',rw>=s.w+20?'地毯比沙發寬，比例剛好':`地毯 ${rw} cm 比沙發（${s.w} cm）窄，建議換 ${s.w+40} cm 以上`)}
+    const back=sideGap(w,sr,[-f[0],-f[1]],[s]);if(back<=15){const L=f[0]?w.D:w.W,ratio=s.w/L;add('sofaWall',ratio<=0.8?'ok':'warn',`沙發約佔背牆 ${Math.round(ratio*100)}%${ratio>0.8?'，牆面被塞滿，可換小一號沙發':''}`);add('sofaBack','ok','沙發背後靠牆，坐起來有安全感')}
+    else add('sofaBack','minor',`沙發背後離牆 ${back} cm，沒有靠牆${back>=80?'（後面可當走道）':''}`)});
+  /* bedroom */
+  by(BEDS).forEach(b=>{const br=R_(b),f=fr_(b),rt=[-f[1],f[0]],dbl=b.w>=140;
+    const ns=its.filter(i=>T_(i,'night','side','sideSq')),gs=[rt,[-rt[0],-rt[1]]].map(d=>sideGap(w,br,d,[b,...ns])),ft=sideGap(w,br,f,[b,...its.filter(i=>T_(i,'benchB','rug','rugR'))]);
+    const okS=dbl?gs.filter(g=>g>=55).length:gs.some(g=>g>=55)?2:0;add('bedSide',okS>=2&&ft>=55?'ok':okS>=1&&ft>=45?'warn':'bad',`床邊走道 ${gs.map(g=>g+' cm').join(' / ')}，床尾 ${ft} cm${dbl&&okS<2?'；雙人床兩側都要能下床':''}`);
+    const head=[[br[0],br[1],br[2],br[3]]][0],hb=f[1]>0?[br[0],br[1]-30,br[2],br[1]+5]:f[1]<0?[br[0],br[3]-5,br[2],br[3]+30]:f[0]>0?[br[0]-30,br[1],br[0]+5,br[3]]:[br[2]-5,br[1],br[2]+30,br[3]];
+    const win=its.find(i=>T_(i,'window','windowL','windowS','balcony','fold')&&dsOv(hb,R_(i),-1));add('bedWin',win?'warn':'ok',win?`床頭靠著${nm(win)}，容易受西曬、噪音和冷風影響`:'床頭靠實牆');
+    const hz=f[0]?[...(f[0]>0?[br[0],br[1],br[0]+60,br[3]]:[br[2]-60,br[1],br[2],br[3]])]:[...(f[1]>0?[br[0],br[1],br[2],br[1]+60]:[br[0],br[3]-60,br[2],br[3]])];
+    const bm=its.find(i=>CAT[i.type].s==='beam'&&dsOv(hz,R_(i),0));add('beam',bm?'warn':'ok',bm?'床頭上方有樑（樑壓床），可以移床或用天花包樑':'床頭上方沒有樑');
+    const door=its.find(i=>(isSwing(i.type)||T_(i,'door2','slide'))&&(()=>{const df=fr_(i),hz2=!df[0],band=hz2?[i.x-i.w/2+10,Math.min(i.y,i.y+df[1]*w.D),i.x+i.w/2-10,Math.max(i.y,i.y+df[1]*w.D)]:[Math.min(i.x,i.x+df[0]*w.W),i.y-i.w/2+10,Math.max(i.x,i.x+df[0]*w.W),i.y+i.w/2-10];return dsOv(band,br,0)})());
+    add('bedDoor',door?'warn':'ok',door?'一開門就正對床（門沖床），隱私差；可以挪床或加半高櫃、屏風擋一下':'房門沒有正對床');
+    const mr=its.find(i=>T_(i,'mirror')&&(()=>{const mf=fr_(i),band=!mf[0]?[i.x-i.w/2,Math.min(i.y,i.y+mf[1]*600),i.x+i.w/2,Math.max(i.y,i.y+mf[1]*600)]:[Math.min(i.x,i.x+mf[0]*600),i.y-i.w/2,Math.max(i.x,i.x+mf[0]*600),i.y+i.w/2];return dsOv(band,br,0)})());
+    if(by(['mirror']).length)add('mirror',mr?'warn':'ok',mr?'穿衣鏡正對床，晚上起床容易被倒影嚇到':'鏡子沒有對著床');
+    if(dbl)add('smallBed',ping>=3?'ok':'warn',ping>=3?`房間約 ${ping.toFixed(1)} 坪，放雙人床 OK`:`房間只有約 ${ping.toFixed(1)} 坪，建議改單人床`);
+    const ac=its.find(i=>T_(i,'ac')&&dsOv([hb[0]-10,hb[1]-10,hb[2]+10,hb[3]+10],R_(i),0));if(by(['ac']).length)add('acBed',ac?'warn':'ok',ac?'冷氣裝在床頭正上方，會直吹頭部':'冷氣沒有直吹床頭')});
+  by(WARD.concat(['hidWard'])).forEach(wd=>{const g=sideGap(w,R_(wd),fr_(wd),[wd]);add('wardrobe',g>=90?'ok':g>=55?'warn':'bad',`${nm(wd)}前方 ${g} cm${g<90?(g>=55?'，平開門會卡，可改推拉門':'，門打不開'):''}`)});
+  /* dining */
+  by(TABLES).forEach(t=>{const tr=R_(t),ch=its.filter(i=>T_(i,'chair','stool','bench')&&gapR(tr,R_(i))<40),gs=[[0,1],[0,-1],[1,0],[-1,0]].map(d=>sideGap(w,tr,d,[t,...ch]));const mn=Math.min(...gs.filter((g,k)=>ch.some(c=>{const d=[[0,1],[0,-1],[1,0],[-1,0]][k];return (c.x-t.x)*d[0]+(c.y-t.y)*d[1]>0})).concat([999]));
+    if(mn<999)add('dining',mn>=90?'ok':mn>=70?'warn':'bad',`餐桌邊到牆或家具 ${mn} cm${mn<90?'，建議 90 cm 以上才好拉椅子':''}`);
+    const cap=t.type==='diningR'?Math.floor(Math.PI*t.w/60):Math.floor(t.w/60)*2+(t.d>=90?2:0);if(ch.length)add('seat',ch.length<=cap?'ok':'warn',ch.length<=cap?`${ch.length} 張椅子，每人有 60 cm 以上`:`${ch.length} 張椅子太擠，這張桌子建議 ${cap} 人`)});
+  /* desk */
+  by(DESKS).forEach(d=>{add('desk',d.w>=100?'ok':'warn',d.w>=100?`書桌寬 ${d.w} cm`:`書桌只有 ${d.w} cm，建議 100 cm 以上`);const r=R_(d),wallTouch=Math.min(r[0],r[1],w.W-r[2],w.D-r[3])<15||w.walls.some(x=>gapR(r,x)<15);
+    const win=its.find(i=>T_(i,'window','windowL','windowS')&&gapR(r,R_(i))<30);add('deskPos',!wallTouch?'warn':'ok',!wallTouch?'書桌在房間中間，沒有靠牆':win?'書桌靠窗，採光好':'書桌靠牆')});
+  /* colour & budget */
+  const fl=lum(FLOORS[w.floor]?FLOORS[w.floor].c:'#c9a274'),cl=lum(w.ceilC||'#fafaf8');add('color',fl<cl?'ok':'minor',fl<cl?'地板比天花深，比例穩重':'地板比天花還淺，看起來容易頭重腳輕');
+  if(w.cost&&w.budget)add('budget',w.cost<=w.budget?'ok':'warn',w.cost<=w.budget?'在預算內':`超出預算 ${money(w.cost-w.budget)}`);
+  const pen={bad:15,warn:6,minor:2,ok:0};return{list:out,score:Math.max(0,100-out.reduce((s,r)=>s+pen[r.lv],0))}}
+function dsCheckHtml(res,full){const ic={ok:'✓',warn:'⚠',bad:'✕',minor:'•'},lv=r=>r.lv;const rows=(full?res.list:res.list.filter(r=>r.lv!=='ok').slice(0,4));
+  return`<div class="dsScore s${res.score>=85?'a':res.score>=65?'b':'c'}">設計檢查 <b>${res.score}</b> 分</div>${rows.length?`<ul class="dsChk">${rows.map(r=>`<li class="${lv(r)}"><i>${ic[r.lv]}</i>${esc(r.msg)}${full?`<small>${esc(kbT(r.id))}</small>`:''}</li>`).join('')}</ul>`:''}`}
+function kbHtml(){const by={};DS_KB.forEach(r=>(by[r.c]=by[r.c]||[]).push(r));return`<details class="kb"><summary>📚 設計規則庫（${DS_KB.length} 條，來自 ${Object.keys(KB_SRC).length} 個設計師／專業網站）</summary>${Object.entries(by).map(([c,rs])=>`<h4>${c}</h4><ul>${rs.map(r=>`<li>${esc(r.t)} <span class="src">${r.s.map(k=>`<a href="${KB_SRC[k][1]}" target="_blank" rel="noopener">${esc(KB_SRC[k][0].split('｜')[0])}</a>`).join('、')}</span></li>`).join('')}</ul>`).join('')}<p class="tip">規則來自公開的設計文章與尺寸建議（不是照抄任何作品）。風水類規則以生活機能的理由呈現，可依個人喜好忽略。</p></details>`}
+
 /* ================= ✨ 幫我設計：一鍵自動配置 ＋ 請 Claude 設計 ================= */
 const DS_T={living:'客廳',bed:'主臥室',kid:'兒童房／次臥',study:'書房',dining:'餐廳',ld:'客餐廳（一廳兩用）',suite:'套房（臥室＋起居區）'};
 const DS_NEED=[['work','在家工作'],['storage','大量收納'],['kids','有小孩'],['kids2','兩個小孩'],['pet','養寵物'],['guest','常請客'],['minimal','喜歡留白']];
@@ -1584,39 +1718,39 @@ function dsOK(P,r,h,o={}){const z=P.z;if(r[0]<z[0]-0.5||r[1]<z[1]-0.5||r[2]>z[2]
   return true}
 function dsPush(P,type,x,y,rot,o={}){const c=CAT[type],w=o.w||c.w,d=o.d||c.d,m=MOUNT(type),r=dsRect(x,y,w,d,rot),rug=isRug(type)||m!=='f';
   const it={type,x:Math.round(x),y:Math.round(y),rot:((rot%360)+360)%360,w,d,pri:o.pri||1,wall:m==='w'};P.placed.push({r,rug,wallI:m!=='f',cl:o.keep||null,it});P.out.push(it);return it}
-function dsAdd(P,type,x,y,rot,o={}){const c=CAT[type],r=dsRect(x,y,o.w||c.w,o.d||c.d,rot);if(MOUNT(type)==='f'&&!dsOK(P,r,c.h,{rug:isRug(type),ign:o.ign}))return null;return dsPush(P,type,x,y,rot,o)}
+function dsAdd(P,type,x,y,rot,o={}){const c=CAT[type],r=dsRect(x,y,o.w||c.w,o.d||c.d,rot);if(o.gap&&P.placed.some(p=>!p.rug&&p.it!==o.ign&&!(o.gapOK||[]).includes(p.it.type)&&gapR(r,p.r)<o.gap))return null;if(MOUNT(type)==='f'&&!dsOK(P,r,c.h,{rug:isRug(type),ign:o.ign}))return null;return dsPush(P,type,x,y,rot,o)}
 const dsFront=(r,sd,dep)=>sd==='T'?[r[0],r[3],r[2],r[3]+dep]:sd==='B'?[r[0],r[1]-dep,r[2],r[1]]:sd==='L'?[r[2],r[1],r[2]+dep,r[3]]:[r[0]-dep,r[1],r[0],r[3]];
 /* put a piece with its back on one side of the zone; scans every 5 cm */
 function dsWall(P,type,sides,o={}){const c=CAT[type],w=o.w||c.w,d=o.d||c.d,z=P.z;let best=null;
   sides.forEach((sd,si)=>{if(o.no&&o.no.includes(sd))return;const rot={T:0,B:180,L:270,R:90}[sd],hz=sd==='T'||sd==='B',a0=hz?z[0]:z[1],a1=hz?z[2]:z[3],off=o.off||0;
     const pos=hz?(sd==='T'?z[1]+off+d/2:z[3]-off-d/2):(sd==='L'?z[0]+off+d/2:z[2]-off-d/2),pref=o.at==='lo'?a0:o.at==='hi'?a1:o.at!=null?o.at:(a0+a1)/2;
     for(let a=a0+w/2;a<=a1-w/2+0.1;a+=5){const x=hz?a:pos,y=hz?pos:a,r=dsRect(x,y,w,d,rot),clear=o.cl?dsFront(r,sd,o.cl):null;
-      if(!dsOK(P,r,c.h,{rug:isRug(type),clear}))continue;const sc=Math.abs(a-pref)+si*(o.sideW||5000);if(!best||sc<best.sc)best={sc,x,y,rot,sd,r}}});
+      if(!dsOK(P,r,c.h,{rug:isRug(type),clear}))continue;if(o.gap&&P.placed.some(p=>!p.rug&&gapR(r,p.r)<o.gap&&gapR(r,p.r)>0.5))continue;const sc=Math.abs(a-pref)+si*(o.sideW||5000);if(!best||sc<best.sc)best={sc,x,y,rot,sd,r}}});
   if(!best)return null;const it=dsPush(P,type,best.x,best.y,best.rot,{...o,keep:o.cl?dsFront(best.r,best.sd,o.cl):null});it.side=best.sd;return it}
 function sideFree(P,sd,dep,h){const z=P.z,hz=sd==='T'||sd==='B',a0=hz?z[0]:z[1],a1=hz?z[2]:z[3];let run=0,best=0,bm=(a0+a1)/2,st=a0;
   for(let a=a0;a<a1;a+=10){const b=Math.min(a1,a+10),r=hz?(sd==='T'?[a,z[1],b,z[1]+dep]:[a,z[3]-dep,b,z[3]]):(sd==='L'?[z[0],a,z[0]+dep,b]:[z[2]-dep,a,z[2],b]);
     if(dsOK(P,r,h,{})){if(!run)st=a;run+=b-a;if(run>best){best=run;bm=st+run/2}}else run=0}return{len:best,mid:bm}}
 const OPP={T:'B',B:'T',L:'R',R:'L'},PERP={T:['L','R'],B:['L','R'],L:['T','B'],R:['T','B']};
 function dsCorner(P,type,pri,o={}){const c=CAT[type],z=P.z,g=4,C=[[z[0]+g+c.w/2,z[1]+g+c.d/2],[z[2]-g-c.w/2,z[1]+g+c.d/2],[z[0]+g+c.w/2,z[3]-g-c.d/2],[z[2]-g-c.w/2,z[3]-g-c.d/2]];
-  const order=o.rng?C.map(p=>[o.rng(),p]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]):C;for(const[x,y]of order){const it=dsAdd(P,type,x,y,0,{pri});if(it)return it}return null}
+  const order=o.rng?C.map(p=>[o.rng(),p]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]):C;for(const[x,y]of order){const r=dsRect(x,y,c.w,c.d,0);if(!isRug(type)&&P.placed.some(p=>!p.rug&&gapR(r,p.r)<45))continue;const it=dsAdd(P,type,x,y,0,{pri});if(it)return it}return null}
 const along=(it,k)=>{const f=FDIR[it.rot],rt=[-f[1],f[0]];return[it.x+rt[0]*k,it.y+rt[1]*k]},ahead=(it,k)=>{const f=FDIR[it.rot];return[it.x+f[0]*k,it.y+f[1]*k]};
 /* ---- room recipes ---- */
 function dsLiving(P,o){const z=P.z,zw=z[2]-z[0],zd=z[3]-z[1];
   const pr=[['T','B'],['B','T'],['L','R'],['R','L']].filter(([tv,so])=>!(o.no||[]).includes(tv)).map(([tv,so])=>{const dist=tv==='T'||tv==='B'?zd:zw,f1=sideFree(P,so,95,85),f2=sideFree(P,tv,50,60);
     return{tv,so,dist,s:Math.min(f1.len,260)+Math.min(f2.len,200)*0.6+(dist>=300&&dist<=520?120:dist>=260?40:-300)+o.rng()*o.var}}).sort((a,b)=>b.s-a.s);
   if(o.pick&&pr.length>1&&pr[1].s>0)pr.unshift(pr.splice(1,1)[0]);
-  for(const q of pr){const f1=sideFree(P,q.so,95,85).len,off=Math.max(0,q.dist-480);
+  for(const q of pr){const f1=sideFree(P,q.so,95,85).len,o0=Math.max(0,q.dist-45-45-360),off=o0<90?0:o0;
     const kinds=(o.tier>=3&&f1>=300&&q.dist>=380&&!o.need.minimal?['sofaL']:[]).concat(f1>=230?['sofa','sofa2']:['sofa2','arm']);let sofa=null;
     for(const k of kinds){sofa=dsWall(P,k,[q.so],{off,cl:k==='sofaL'?0:0});if(sofa)break}if(!sofa)continue;
     const sAl=q.so==='T'||q.so==='B'?sofa.x:sofa.y,tv=dsWall(P,'tv',[q.tv],{at:sAl})||dsWall(P,'tvwall',[q.tv],{at:sAl});
     P.notes.push(`沙發靠${SN[q.so]}、電視在${SN[q.tv]}，觀看距離約 ${Math.round((q.dist-off)/10)/10} m`);
     const sd=sofa.type==='sofaL'?120:CAT[sofa.type].d;let [cx,cy]=ahead(sofa,sd/2+40+30);if(sofa.type==='sofaL'){[cx,cy]=ahead(sofa,sofa.d/2+40+30)}
-    dsAdd(P,'rug',...ahead(sofa,sofa.d/2+75),sofa.rot,{pri:3});
+    dsAdd(P,'rug',...ahead(sofa,sofa.d/2+75),sofa.rot,{pri:3,w:Math.min(300,Math.round((sofa.w+50)/10)*10),d:160})||dsAdd(P,'rug',...ahead(sofa,sofa.d/2+75),sofa.rot,{pri:3});
     const tt=q.dist-off>=330?dsAdd(P,'coffee',cx,cy,sofa.rot,{pri:2}):null;
     const ends=[1,-1].map(sg=>along(sofa,sg*(sofa.w/2+28)));const e1=dsAdd(P,'side',...ends[0],sofa.rot,{pri:3});dsAdd(P,'lamp',...(e1?ends[1]:ends[0]),sofa.rot,{pri:3});
-    if(tt&&!o.need.minimal){for(const sg of[1,-1]){const[ax,ay]=along(tt,sg*(tt.w/2+40+42)),f=FDIR[tt.rot],rt=[-f[1],f[0]];if(dsAdd(P,o.tier>=2?'accent':'arm',ax,ay,rotOf(-rt[0]*sg,-rt[1]*sg),{pri:2}))break}}
+    if(tt&&!o.need.minimal){for(const sg of[1,-1]){const[ax,ay]=along(tt,sg*(tt.w/2+40+42)),f=FDIR[tt.rot],rt=[-f[1],f[0]];if(dsAdd(P,o.tier>=2?'accent':'arm',ax,ay,rotOf(-rt[0]*sg,-rt[1]*sg),{pri:2,gap:45,gapOK:[...SOFA,'coffee','side','lamp']}))break}}
     if(sofa.type!=='sofaL'&&off===0){const[wx,wy]=ahead(sofa,-sofa.d/2);dsPush(P,'art',wx,wy,sofa.rot,{pri:3})}
-    if(o.need.storage)['shelf','shelf'].forEach(k=>dsWall(P,k,PERP[q.so],{cl:70,pri:2}));else if(o.tier>=2&&!o.need.minimal)dsWall(P,'display',PERP[q.so],{cl:70,pri:3});
+    if(o.need.storage)['shelf','shelf'].forEach(k=>dsWall(P,k,PERP[q.so],{cl:70,pri:2,gap:45}));else if(o.tier>=2&&!o.need.minimal)dsWall(P,'display',PERP[q.so],{cl:70,pri:3,gap:45});
     break}
   dsPush(P,o.tier>=3&&o.style==='american'?'chandelier':'ceilLight',(z[0]+z[2])/2,(z[1]+z[3])/2,0,{pri:1});dsCorner(P,'plantL',3,o)}
 function dsBedroom(P,o,kid){const z=P.z,zw=z[2]-z[0],zd=z[3]-z[1],mn=Math.min(zw,zd);
@@ -1624,8 +1758,8 @@ function dsBedroom(P,o,kid){const z=P.z,zw=z[2]-z[0],zd=z[3]-z[1],mn=Math.min(zw
   const sides=['T','B','L','R'].map(sd=>{const f=sideFree(P,sd,bc.d+60,110);return{sd,s:Math.min(f.len,bc.w+120)+o.rng()*o.var,ok:f.len>=bc.w+60}}).sort((a,b)=>b.s-a.s);if(o.pick&&sides[1]&&sides[1].ok)sides.unshift(sides.splice(1,1)[0]);const sides2=sides.map(q=>q.sd);
   let bed=dsWall(P,bt,sides2,{cl:60,sideW:100000})||dsWall(P,'bedS',sides2,{cl:50,sideW:100000});if(!bed)return;P.notes.push(`床頭靠${SN[bed.side]}，床尾留 60 cm 以上走道`);
   const back=ahead(bed,-bed.d/2);if(!kid||bt!=='bunk')[1,-1].forEach(sg=>{const f=FDIR[bed.rot],rt=[-f[1],f[0]],nd=CAT.night;dsAdd(P,'night',back[0]+f[0]*nd.d/2+rt[0]*sg*(bed.w/2+3+nd.w/2),back[1]+f[1]*nd.d/2+rt[1]*sg*(bed.w/2+3+nd.w/2),bed.rot,{pri:2})});
-  const rest=[OPP[bed.side],...PERP[bed.side]],wt=kid?'wardS':o.need.storage&&o.tier>=2?'hidWard':'ward';const wd=dsWall(P,wt,PERP[bed.side].concat(OPP[bed.side]),{cl:85,pri:1})||dsWall(P,'wardS',rest,{cl:80,pri:1});
-  if(wd)P.notes.push(`${CAT[wd.type].n}放${SN[wd.side]}，前方留 85 cm 開門空間`);
+  const rest=[OPP[bed.side],...PERP[bed.side]],wt=kid?'wardS':o.need.storage&&o.tier>=2?'hidWard':'ward';const wd=dsWall(P,wt,PERP[bed.side].concat(OPP[bed.side]),{cl:90,pri:1})||dsWall(P,'wardS',rest,{cl:80,pri:1});
+  if(wd)P.notes.push(`${CAT[wd.type].n}放${SN[wd.side]}，前方留 90 cm 開門空間`);
   if(o.need.storage&&!kid)dsWall(P,'wardS',rest,{cl:80,pri:2});
   const winSide=dsWinSide(P);const ds=kid||o.need.work?[kid?'kdesk':'desk',kid?'kchair':'office']:o.tier>=2?['vanity','stool']:['dresser'];
   const dk=dsWall(P,ds[0],winSide?[winSide,...rest]:rest,{cl:kid?70:85,pri:2});if(dk&&ds[1]){const[x,y]=ahead(dk,dk.d/2+CAT[ds[1]].d/2+2);dsAdd(P,ds[1],x,y,(dk.rot+180)%360,{pri:2,ign:dk})}
@@ -1640,7 +1774,7 @@ function dsStudy(P,o){const z=P.z,ws=dsWinSide(P),sides=['T','B','L','R'].sort((
   dsWall(P,'filecab',rest,{cl:60,pri:3});const ac=dsCorner(P,'accent',2,o);if(ac){const[x,y]=[ac.x+(ac.x<(z[0]+z[2])/2?50:-50),ac.y];dsAdd(P,'lamp',x,y,0,{pri:3})}
   dsPush(P,'ceilLight',(z[0]+z[2])/2,(z[1]+z[3])/2,0,{pri:1});dsCorner(P,'plant',3,o)}
 function dsDining(P,o){const z=P.z,zw=z[2]-z[0],zd=z[3]-z[1],n=clamp(o.ppl||4,2,8),t=n>4||o.need.guest?'dining6':n<=2?'diningR':'dining',rot=zw>=zd?0:90,cx=(z[0]+z[2])/2,cy=(z[1]+z[3])/2;
-  let tb=null;for(let r=0;r<200&&!tb;r+=20)for(const[dx,dy]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const c=CAT[t],rr=dsRect(cx+dx,cy+dy,c.w+120,c.d+120,rot);if(dsOK(P,rr,10,{})){tb=dsPush(P,t,cx+dx,cy+dy,rot);break}}
+  let tb=null;for(const cl of[180,150,120])for(let r=0;r<200&&!tb;r+=20)for(const[dx,dy]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const c=CAT[t],rr=dsRect(cx+dx,cy+dy,c.w+cl,c.d+cl,rot);if(dsOK(P,rr,10,{})){tb=dsPush(P,t,cx+dx,cy+dy,rot);break}}
   if(!tb)tb=dsAdd(P,'diningR',cx,cy,0);if(!tb)return;const c=CAT[tb.type];
   if(tb.type==='diningR'){[[0,1],[0,-1],[1,0],[-1,0]].slice(0,Math.max(2,Math.min(4,n))).forEach(([fx,fy])=>dsAdd(P,'chair',tb.x+fx*(c.w/2+26),tb.y+fy*(c.d/2+26),rotOf(-fx,-fy),{pri:1,ign:tb}))}
   else{const per=tb.type==='dining6'?3:2;for(const sg of[1,-1])for(let i=0;i<per;i++){const k=(i-(per-1)/2)*(c.w/per),[ax,ay]=along(tb,k),f=FDIR[tb.rot];dsAdd(P,'chair',ax+f[0]*sg*(c.d/2+26),ay+f[1]*sg*(c.d/2+26),rotOf(-f[0]*sg,-f[1]*sg),{pri:1,ign:tb})}}
@@ -1650,7 +1784,7 @@ const SN={T:'上方牆',B:'下方牆',L:'左側牆',R:'右側牆'};
 function dsExtras(P,o){const t=(o.idea||'');for(const k in DS_KW)if(t.includes(k)){const ty=DS_KW[k];if(CAT[ty].m==='w'){const s=sideFree(P,'T',30,10);dsPush(P,ty,s.mid,P.z[1],0,{pri:2})}else if(!dsWall(P,ty,['T','B','L','R'],{cl:60,pri:2}))dsCorner(P,ty,2,o)}
   if(o.need.pet){dsCorner(P,'cattree',2,o);dsCorner(P,'petbed',3,o)}}
 /* ---- one full plan ---- */
-function dsPlan(o,vi){const rng=rng0(o.seed+vi*7919),P=dsBase(o.keep),W=S.room.w,D=S.room.d,area=W*D/1e4,ping=area/3.3058;o=Object.assign({},o,{rng,var:[0,90,180][vi]||60,pick:vi===1});
+function dsPlan(o,vi,sub=0){const rng=rng0(o.seed+vi*7919+sub*104729),P=dsBase(o.keep),W=S.room.w,D=S.room.d,area=W*D/1e4,ping=area/3.3058;o=Object.assign({},o,{rng,var:sub?40+sub*50:[0,90,180][vi]||60,pick:(vi+sub)%2===1});
   const st=o.style||[o.need.kids?'nordic':o.need.work?'modern':'nordic','muji','american','modern','industrial'][vi],tier=o.budget?(o.budget/ping<20000?1:o.budget/ping<45000?2:3):2;o.style=st;o.tier=tier;
   const long=W>=D,L=long?W:D;let split=null;
   if(o.type==='ld'||o.type==='suite'){const fr=o.type==='suite'?clamp(Math.round((L*(vi===1?0.45:0.5))/5)*5,300,L-260):Math.round(L*(vi===2?0.55:0.6)/5)*5;split=fr;
@@ -1686,7 +1820,7 @@ function dsShow(plans,src){dsPlans=plans;const W=S.room.w,D=S.room.d,ping=W*D/1e
   $('dsRes').innerHTML=plans.map((p,i)=>{p.cost=p.cost||dsCost(p,ping);return`<div class="dsCard"><div class="dsPv">${dsSvg(p)}</div><div class="dsTx"><b>${src==='ai'?'Claude 的方案':'方案 '+'ABC'[i]}・${STYLES[p.style]?STYLES[p.style].n:''}</b>
     <small>${p.items.filter(x=>MOUNT(x.type)==='f').length} 件家具・${FLOORS[p.floor].n}・${CEIL[p.ceil].n}${p.walls&&p.walls.length?'・新增 '+p.walls.length+' 道牆':''}</small>
     <div class="dsCost">預估 ${money(p.cost.all*(1+S.prices.misc/100))}${bud?(p.cost.all*(1+S.prices.misc/100)<=bud?' <span class="ok">在預算內</span>':' <span class="bad">超出預算</span>'):''}<small>（家具 ${money(p.cost.fu)}＋裝修 ${money(p.cost.mat)}＋工資雜項）</small></div>
-    ${p.summary?`<p>${esc(p.summary)}</p>`:''}<ul>${(p.notes||[]).map(n=>`<li>${esc(n)}</li>`).join('')}</ul><button class="pri" data-dsa="${i}">套用這個方案</button></div></div>`}).join('')}
+    ${p.summary?`<p>${esc(p.summary)}</p>`:''}<ul>${(p.notes||[]).map(n=>`<li>${esc(n)}</li>`).join('')}</ul>${(()=>{if(!p.chk){const w=dsWorld(p);w.budget=bud;w.cost=p.cost.all*(1+S.prices.misc/100);p.chk=dsCheck(w)}return dsCheckHtml(p.chk,false)})()}<button class="pri" data-dsa="${i}">套用這個方案</button></div></div>`}).join('')}
 function dsApply(p){commit();const keep=$('dsKeep').checked;S.items=S.items.filter(i=>DS_KEEP(i.type)||(keep&&!p.replaceAll));
   if(p.style&&STYLES[p.style]){S.style=p.style}if(p.wall)S.wall=p.wall;if(p.floor&&FLOORS[p.floor]){S.floor=p.floor;S.prices.floor=FLOORS[p.floor].p}
   if(p.ceil&&CEIL[p.ceil]){S.ceil.type=p.ceil;S.prices.ceil=CEIL[p.ceil].p}if(p.fx)S.fx=Object.assign(fxOf(),p.fx);
@@ -1728,6 +1862,9 @@ ${cat}
 - 主要走道 ≥ 80 cm、門的開啟範圍要淨空、家具不能重疊也不能超出房間
 - 可以用 w、d 改尺寸（例如訂製櫃）、color 指定顏色、note 寫材質說明
 
+設計規則（請盡量遵守，這些來自設計師的公開建議）：
+${DS_KB.filter(r=>r.id!=='trend'&&r.id!=='budget').map(r=>'- '+r.t).join('\n')}
+
 JSON 格式：
 {"style":"nordic","wall":"#f1efea","floor":"oak|wood|tile|epoxy","ceil":"flat|cove|none",
  "wainscot":{"h":0,"color":"#c9b8a0","m":"wood|paint|tile"},
@@ -1746,8 +1883,8 @@ function dsParse(txt){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<
 
 $('bDs').onclick=()=>{if(mq.matches)openSheet(null);if(!$('dsType').options.length){$('dsType').innerHTML=Object.entries(DS_T).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');$('dsStyle').innerHTML='<option value="">幫我決定（3 種風格）</option>'+Object.entries(STYLES).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
     $('dsNeeds').innerHTML=DS_NEED.map(([k,n])=>`<label class="chip"><input type="checkbox" id="dsN_${k}">${n}</label>`).join('');const W=S.room.w,D=S.room.d,a=W*D/1e4;$('dsType').value=a>=24?'ld':a>=13?'living':'bed'}
-  $('dsRoom').textContent=`目前房間 ${S.room.w}×${S.room.d} cm（約 ${(S.room.w*S.room.d/1e4/3.3058).toFixed(1)} 坪），門窗和柱子會保留。`;try{$('dsDlg').showModal()}catch(e){$('dsDlg').setAttribute('open','')}};
-$('dsAuto').onclick=()=>{const f=dsForm(),t0=performance.now();let plans=[];try{plans=[0,1,2].map(i=>dsPlan(f,i))}catch(e){console.warn(e);toast('自動配置失敗：'+e.message);return}
+  $('dsKb').innerHTML=kbHtml();$('dsRoom').textContent=`目前房間 ${S.room.w}×${S.room.d} cm（約 ${(S.room.w*S.room.d/1e4/3.3058).toFixed(1)} 坪），門窗和柱子會保留。`;try{$('dsDlg').showModal()}catch(e){$('dsDlg').setAttribute('open','')}};
+$('dsAuto').onclick=()=>{const f=dsForm();let plans=[];try{plans=[0,1,2].map(i=>{let best=null;for(let k=0;k<4;k++){const p=dsPlan(f,i,k),w=dsWorld(p);w.budget=f.budget;w.cost=p.cost.all*(1+S.prices.misc/100);p.chk=dsCheck(w);p.cand=k;if(!best||p.chk.score>best.chk.score+(p.items.length<best.items.length-2?3:0))best=p}best.notes.push(`從 4 個擺法裡挑出設計檢查分數最高的`);return best})}catch(e){console.warn(e);toast('自動配置失敗：'+e.message);return}
   if(f.style)plans.forEach((p,i)=>p.notes.unshift(['標準配置','換個擺法','再換一種'][i]));dsShow(plans,'auto');$('dsAskBox').hidden=true;$('dsRes').scrollIntoView({behavior:'smooth',block:'start'})};
 $('dsAsk').onclick=()=>{$('dsAskBox').hidden=!$('dsAskBox').hidden};
 $('dsCopy').onclick=async()=>{const t=dsPrompt();try{await navigator.clipboard.writeText(t);toast('已複製設計指令，貼給 Claude')}catch(e){$('dsJ').value=t;$('dsJ').select();toast('請手動複製下面的文字')}};
@@ -1756,6 +1893,7 @@ const dsRead=()=>{try{const p=dsParse($('dsJ').value);dsShow([p],'ai')}catch(e){
 $('dsPrev').onclick=dsRead;$('dsJ').addEventListener('paste',()=>setTimeout(dsRead,30));
 $('dsRes').addEventListener('click',e=>{const b=e.target.closest('[data-dsa]');if(b)dsApply(dsPlans[+b.dataset.dsa])});
 $('dsClose').onclick=()=>$('dsDlg').close();
+$('dsChkB').onclick=()=>{const w=dsWorld(null);const r=dsCheck(w);$('dsAskBox').hidden=true;$('dsRes').innerHTML=`<div class="dsCard dsFull"><div class="dsTx"><b>目前設計的檢查結果</b><small>依照設計規則庫逐條檢查；⚠ 和 ✕ 是建議調整的地方</small>${dsCheckHtml(r,true)}</div></div>`};
 
 /* ================= material notes & presentation ================= */
 const V3={anno:false,line:false};try{Object.assign(V3,JSON.parse(localStorage.getItem('rp-v3')||'{}'))}catch(e){}
