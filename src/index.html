@@ -128,7 +128,13 @@
   </div><div><img id="aiImg" alt="預覽"><p id="aiInfo" class="tip">貼上 JSON 後按「預覽」</p><p class="tip">在預覽圖上左右拖曳可以轉動。</p></div></div>
   <div class="row" style="margin-top:10px"><button id="aiAdd" class="pri">加入我的家具</button><button id="aiClose">關閉</button></div></dialog>
 <dialog id="dsDlg"><h2 style="margin-top:0">✨ 幫我設計</h2><p class="tip" id="dsRoom"></p>
-  <div class="row"><label>空間用途<select id="dsType"></select></label><label>風格<select id="dsStyle"></select></label></div>
+  <details id="dsSetup" class="dsSetup" open><summary>① 基本設定：大門、門窗、固定用途分區</summary>
+    <div id="dsToolBar" class="dsTools"></div>
+    <div class="dsSetW"><div id="dsMapBox" class="dsMap"></div>
+      <div class="dsSide"><div id="dsSelBox" class="dsSel"></div><p class="tip" id="dsMapTip"></p><p class="tip">分區畫好後，就會把對應的家具放進那一區；勾「可以幫我加隔間牆和門」時，臥室、兒童房、書房、衛浴會自動圍牆並開門。</p><button id="dsZClear">清除所有分區</button></div></div>
+  </details>
+  <h3 class="dsH">② 需求</h3>
+  <div class="row"><label><span id="dsTypeL">空間用途</span><select id="dsType"></select></label><label>風格<select id="dsStyle"></select></label></div>
   <div class="row"><label>總預算 NT$<input id="dsBud" type="number" min="0" step="10000" placeholder="不限"></label><label>使用人數<input id="dsPpl" type="number" min="1" max="10" value="2"></label></div>
   <div class="chips" id="dsNeeds"></div>
   <div class="chips"><label class="chip"><input type="checkbox" id="dsWalls">可以幫我加隔間牆和門</label><label class="chip"><input type="checkbox" id="dsKeep">保留現有家具</label></div>

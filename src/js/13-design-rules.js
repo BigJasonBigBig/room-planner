@@ -44,6 +44,7 @@ const DS_KB = [
     t: '從門口要能走到每件主要家具；一人通行 60–90 cm，主要走道 90 cm 以上，兩人錯身 110–120 cm',
     s: ['liv', 'flow', 'hg']
   },
+  { id: 'entry', c: '動線', t: '大門內側留約 1.2 m 玄關（至少 90–100 cm），一進門不要被家具擋住，鞋櫃放門邊', s: ['flow', 'liv'] },
   { id: 'gap', c: '動線', t: '大件家具之間留 60–90 cm 走道，不要只剩一條縫', s: ['hg', 'coo'] },
   { id: 'sofaTable', c: '客廳', t: '沙發與茶几之間約 30–45 cm，方便伸手也好蹲下拿東西', s: ['tv', 'coo'] },
   { id: 'tableTv', c: '客廳', t: '茶几到電視櫃留 75–120 cm 走道', s: ['tv', 'flow'] },
@@ -389,7 +390,15 @@ function dsCheck(w) {
           'speaker',
           'coat',
           'benchB',
-          'bench'
+          'bench',
+          'toilet',
+          'basin',
+          'pedsink',
+          'tub',
+          'shower',
+          'washer',
+          'dryer',
+          'stool'
         )
     ),
     tight = [];
@@ -419,6 +428,13 @@ function dsCheck(w) {
       tight.length ? 'warn' : 'ok',
       tight.length ? '太擠：' + tight.slice(0, 3).join('、') + (tight.length > 3 ? '…' : '') : '大件家具之間的距離都夠'
     );
+  /* entrance */
+  const ed0 = entDoor(),
+    ei = ed0 && its.find(i => i.id === ed0.id);
+  if (ei) {
+    const g = sideGap(w, R_(ei), fr_(ei), [ei], 200);
+    add('entry', g >= 100 ? 'ok' : g >= 70 ? 'warn' : 'bad', `大門內側淨空 ${g} cm${g < 100 ? '，進門會被擋到，建議 100–120 cm' : ''}`);
+  }
   /* living */
   by(SOFA).forEach(s => {
     const sr = R_(s),

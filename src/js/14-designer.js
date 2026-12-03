@@ -6,7 +6,8 @@ const DS_T = {
   study: '書房',
   dining: '餐廳',
   ld: '客餐廳（一廳兩用）',
-  suite: '套房（臥室＋起居區）'
+  suite: '套房（臥室＋起居區）',
+  none: '不放東西（只依照分區）'
 };
 const DS_NEED = [
   ['work', '在家工作'],
@@ -97,7 +98,8 @@ function dsOpening(P, it) {
     P.win.add(it.id);
     return;
   }
-  const dep = isSwing(it.type) ? it.w + 15 : c.s === 'door2' ? it.w / 2 + 15 : 95;
+  let dep = isSwing(it.type) ? it.w + 15 : c.s === 'door2' ? it.w / 2 + 15 : 95;
+  if (it.main || (typeof entDoor === 'function' && it.id != null && it.id >= 0 && entDoor() === it)) dep = Math.max(dep, 125);
   sides.forEach(sg => P.keepout.push(zone(dep, sg)));
   if (['balcony', 'fold', 'window'].includes(c.s)) P.win.add(it.id);
 }
@@ -162,6 +164,7 @@ function dsWall(P, type, sides, o = {}) {
   let best = null;
   sides.forEach((sd, si) => {
     if (o.no && o.no.includes(sd)) return;
+    if (P.virt && P.virt.includes(sd) && !o.virtOK) return;
     const rot = { T: 0, B: 180, L: 270, R: 90 }[sd],
       hz = sd === 'T' || sd === 'B',
       a0 = hz ? z[0] : z[1],
@@ -259,6 +262,8 @@ function dsLiving(P, o) {
   const z = P.z,
     zw = z[2] - z[0],
     zd = z[3] - z[1];
+  const ed = entDoor(),
+    entSide = ed ? perimSide(ed) : null;
   const pr = [
     ['T', 'B'],
     ['B', 'T'],
@@ -278,6 +283,7 @@ function dsLiving(P, o) {
           Math.min(f1.len, 260) +
           Math.min(f2.len, 200) * 0.6 +
           (dist >= 300 && dist <= 520 ? 120 : dist >= 260 ? 40 : -300) +
+          (entSide && so === entSide ? -150 : 0) +
           o.rng() * o.var
       };
     })
@@ -292,7 +298,7 @@ function dsLiving(P, o) {
     );
     let sofa = null;
     for (const k of kinds) {
-      sofa = dsWall(P, k, [q.so], { off, cl: k === 'sofaL' ? 0 : 0 });
+      sofa = dsWall(P, k, [q.so], { off, cl: 0, virtOK: true });
       if (sofa) break;
     }
     if (!sofa) continue;
@@ -516,6 +522,7 @@ function dsDining(P, o) {
 }
 const SN = { T: '上方牆', B: '下方牆', L: '左側牆', R: '右側牆' };
 function dsExtras(P, o) {
+  if (['living', 'ld', 'suite'].includes(o.type) || dsZones().some(z => z.t === 'living')) dsEntryAuto(P, o);
   const t = o.idea || '';
   for (const k in DS_KW)
     if (t.includes(k)) {
@@ -548,7 +555,16 @@ function dsPlan(o, vi, sub = 0) {
   const long = W >= D,
     L = long ? W : D;
   let split = null;
-  if (o.type === 'ld' || o.type === 'suite') {
+  const zs = dsZonePlan(P, o);
+  if (zs) {
+    P.z = [0, 0, W, D];
+    zs.filter(z => z.t !== 'keep').forEach(z => P.rects.push(z.r));
+    const rest = { living: [dsLiving], ld: [dsLiving, dsDining], suite: [dsLiving], bed: [(p, q) => dsBedroom(p, q, false)], kid: [(p, q) => dsBedroom(p, q, true)], study: [dsStudy], dining: [dsDining] }[o.type] || [];
+    rest.forEach(fn => {
+      P.z = [0, 0, W, D];
+      fn(P, o);
+    });
+  } else if (o.type === 'ld' || o.type === 'suite') {
     const fr =
       o.type === 'suite'
         ? clamp(Math.round((L * (vi === 1 ? 0.45 : 0.5)) / 5) * 5, 300, L - 260)
@@ -582,7 +598,8 @@ function dsPlan(o, vi, sub = 0) {
     P.z = z;
     fn(P, Object.assign({}, o, extra || {}));
   };
-  if (o.type === 'living') run(dsLiving, zA);
+  if (zs);
+  else if (o.type === 'living') run(dsLiving, zA);
   else if (o.type === 'bed') run((p, q) => dsBedroom(p, q, false), zA);
   else if (o.type === 'kid') run((p, q) => dsBedroom(p, q, true), zA);
   else if (o.type === 'study') run(dsStudy, zA);
@@ -595,7 +612,7 @@ function dsPlan(o, vi, sub = 0) {
     run(o.need.work ? dsStudy : dsLiving, zA, { no: [long ? 'R' : 'B'] });
   }
   P.z = [0, 0, W, D];
-  if (o.type !== 'dining') dsExtras(P, o);
+  if (o.type !== 'dining' && o.type !== 'none') dsExtras(P, o);
   const plan = {
     style: st,
     wall: STYLES[st].wall,
@@ -870,7 +887,7 @@ ${f.walls ? '可以新增隔間牆與門' : '不要新增隔間牆'}
 ${wl}
 現有門窗／柱（不能動，前方要留走道，窗戶下方只能放比窗台低的家具）：
 ${ops}
-${kept ? '要保留的現有家具（不能重疊）：\n' + kept + '\n' : ''}
+${dsSetupText()}${kept ? '要保留的現有家具（不能重疊）：\n' + kept + '\n' : ''}
 可以用的家具（type｜名稱｜寬×深×高 cm｜價格）：
 ${cat}
 
@@ -992,9 +1009,12 @@ $('bDs').onclick = () => {
       a = (W * D) / 1e4;
     $('dsType').value = a >= 24 ? 'ld' : a >= 13 ? 'living' : 'bed';
   }
+  if (!$('dsType').querySelector('[value=none]'))
+    $('dsType').insertAdjacentHTML('beforeend', `<option value="none">${DS_T.none}</option>`);
+  dsSetupInit();
   $('dsKb').innerHTML = kbHtml();
   $('dsRoom').textContent =
-    `目前房間 ${S.room.w}×${S.room.d} cm（約 ${((S.room.w * S.room.d) / 1e4 / 3.3058).toFixed(1)} 坪），門窗和柱子會保留。`;
+    `目前房間 ${S.room.w}×${S.room.d} cm（約 ${((S.room.w * S.room.d) / 1e4 / 3.3058).toFixed(1)} 坪）。先在①設定大門、窗戶和固定用途的區域，再到②填需求；門窗和柱子會保留。`;
   try {
     $('dsDlg').showModal();
   } catch (e) {
@@ -1073,3 +1093,4 @@ $('dsChkB').onclick = () => {
   $('dsRes').innerHTML =
     `<div class="dsCard dsFull"><div class="dsTx"><b>目前設計的檢查結果</b><small>依照設計規則庫逐條檢查；⚠ 和 ✕ 是建議調整的地方</small>${dsCheckHtml(r, true)}</div></div>`;
 };
+$('dsType').addEventListener('change', () => ($('dsType').dataset.touched = 1));
