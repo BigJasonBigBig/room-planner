@@ -8,6 +8,7 @@ const ZT = {
   kitchen: ['廚房', '#d2553b'],
   bath: ['衛浴', '#2f9bd6'],
   entry: ['玄關', '#7a6a58'],
+  balcony: ['陽台', '#3aa17e'],
   keep: ['留白／走道', '#8c8c8c']
 };
 const MK = {
@@ -17,7 +18,7 @@ const MK = {
   winL: ['落地窗', 'windowL', 240],
   bal: ['陽台門', 'balcony', 240]
 };
-const ZORDER = ['bath', 'kitchen', 'bed', 'kid', 'study', 'dining', 'living', 'entry'];
+const ZORDER = ['balcony', 'bath', 'kitchen', 'bed', 'kid', 'study', 'dining', 'living', 'entry'];
 let dsTool = 'sel',
   dsZT = 'bed',
   dsSel = null,
@@ -126,6 +127,23 @@ function dsSetupDraw() {
       ly = hz ? (sd === 'T' ? -fs * 1.5 : D + fs * 1.9) : (a + b) / 2;
     o += `<g data-o="${it.id}" style="cursor:grab"><rect ${seg} rx="${fs * 0.2}" fill="${col}" stroke="${on ? '#111' : 'none'}" stroke-width="${fs * 0.15}"/><rect ${hz ? `x="${a}" y="${off - fs * 2}" width="${b - a}" height="${fs * 4}"` : `x="${off - fs * 2}" y="${a}" width="${fs * 4}" height="${b - a}"`} fill="transparent"/><text x="${lx}" y="${ly}" font-size="${fs * (main ? 1.05 : 0.85)}" font-weight="${main ? 700 : 500}" fill="${col}" text-anchor="middle" dominant-baseline="middle" ${!hz ? `transform="rotate(${sd === 'L' ? -90 : 90} ${lx} ${ly})"` : ''}>${lab}</text></g>`;
   });
+  S.items.forEach(it => {
+    if (!isOpen(it.type) || !it.wid) return;
+    const w = S.walls.find(q => q.id === it.wid);
+    if (!w) return;
+    const r = wrect(w),
+      hz = isH(w),
+      on = dsSel && dsSel.o === it.id,
+      col = isDoorish(it.type) ? '#a0612b' : '#4aa3e8',
+      t = fs * (on ? 1.25 : 0.95),
+      cy = (r.y1 + r.y2) / 2,
+      cx = (r.x1 + r.x2) / 2,
+      seg = hz ? `x="${it.x - it.w / 2}" y="${cy - t / 2}" width="${it.w}" height="${t}"` : `x="${cx - t / 2}" y="${it.y - it.w / 2}" width="${t}" height="${it.w}"`,
+      hit = hz ? `x="${it.x - it.w / 2}" y="${cy - fs * 2}" width="${it.w}" height="${fs * 4}"` : `x="${cx - fs * 2}" y="${it.y - it.w / 2}" width="${fs * 4}" height="${it.w}"`,
+      lx = hz ? it.x : cx + fs * 1.6,
+      ly = hz ? cy - fs * 1.5 : it.y;
+    o += `<g data-o="${it.id}" style="cursor:grab"><rect ${seg} rx="${fs * 0.2}" fill="${col}" stroke="${on ? '#111' : 'none'}" stroke-width="${fs * 0.15}"/><rect ${hit} fill="transparent"/><text x="${lx}" y="${ly}" font-size="${fs * 0.85}" fill="${col}" text-anchor="middle" dominant-baseline="middle" ${!hz ? `transform="rotate(90 ${lx} ${ly})"` : ''}>${esc(CAT[it.type].n.replace('＋窗簾', ''))}</text></g>`;
+  });
   if (dsDrag && dsDrag.zone) {
     const r = dsDrag.zone,
       c = ZT[dsZT][1];
@@ -140,7 +158,7 @@ function dsSetupDraw() {
       ? '點選門窗或分區可以調整、拖曳移動；拖曳門窗可以沿著牆換位置，拉到別的牆也可以'
       : dsTool === 'zone'
         ? `在平面上拖曳拉出「${ZT[dsZT][0]}」的範圍`
-        : `點一下外牆放「${MK[dsTool][0]}」（點靠近牆的地方）`;
+        : `點一下外牆或隔間牆放「${MK[dsTool][0]}」（點靠近牆的地方）`;
 }
 function dsTypeSync() {
   const hasZ = dsZones().length > 0,
@@ -149,7 +167,7 @@ function dsTypeSync() {
   $('dsTypeL').textContent = hasZ ? '分區以外的空間做成' : '空間用途';
   if (!t.dataset.touched && t.querySelector('[value=none]')) {
     if (hasZ) t.value = 'none';
-    else if (t.value === 'none') t.value = (S.room.w * S.room.d) / 1e4 >= 24 ? 'ld' : 'living';
+    else if (t.value === 'none') t.value = (S.room.w * S.room.d) / 1e4 >= 35 ? 'home' : (S.room.w * S.room.d) / 1e4 >= 24 ? 'ld' : 'living';
   }
 }
 function dsSelPanel() {
@@ -158,7 +176,7 @@ function dsSelPanel() {
   if (dsSel && dsSel.o != null) {
     const it = S.items.find(i => i.id === dsSel.o);
     if (it)
-      h = `<b>${isDoorish(it.type) && it === entDoor() ? '大門' : esc(CAT[it.type].n)}</b><label>寬 cm<input type="number" id="dsSW" min="40" max="600" step="10" value="${it.w}"></label>${isDoorish(it.type) && it !== entDoor() ? '<button data-ds="main">設為大門</button>' : ''}<button data-ds="del">刪除</button>`;
+      h = `<b>${isDoorish(it.type) && it === entDoor() ? '大門' : esc(CAT[it.type].n)}</b><label>寬 cm<input type="number" id="dsSW" min="40" max="600" step="10" value="${it.w}"></label>${isDoorish(it.type) && it !== entDoor() && !it.wid ? '<button data-ds="main">設為大門</button>' : ''}${it.wid ? '<span class="tip">在隔間牆上</span>' : ''}<button data-ds="del">刪除</button>`;
   } else if (dsSel && dsSel.z != null && dsZones()[dsSel.z]) {
     const z = dsZones()[dsSel.z];
     h = `<b>分區</b><label>用途<select id="dsSZ">${Object.entries(ZT)
@@ -177,7 +195,16 @@ function dsTools() {
       .map(([k, v]) => `<option value="${k}"${k === dsZT ? ' selected' : ''}>${v[0]}</option>`)
       .join('')}</select>`;
 }
-function dsAddOpening(kind, sd, pos) {
+function nearPart(x, y) {
+  let best = null;
+  S.walls.forEach(w => {
+    const r = wrect(w),
+      d = Math.hypot(Math.max(r.x1 - x, 0, x - r.x2), Math.max(r.y1 - y, 0, y - r.y2));
+    if (!best || d < best.d) best = { w, d };
+  });
+  return best;
+}
+function dsAddOpening(kind, sd, pos, pt) {
   const [n, type, w] = MK[kind];
   commit();
   const it = mk(type, 0, 0, 0, S.style);
@@ -187,12 +214,19 @@ function dsAddOpening(kind, sd, pos) {
     it.main = true;
     it.name = '大門';
   }
-  placeOnSide(it, sd, pos);
+  if (pt) {
+    snapWall(it, pt[0], pt[1]);
+    if (!it.wid) {
+      toast('這道隔間牆太短，放不下這個寬度');
+      hist.pop();
+      return;
+    }
+  } else placeOnSide(it, sd, pos);
   S.items.push(it);
   dsSel = { o: it.id };
   all();
   dsSetupDraw();
-  toast(`已在${SN[sd]}加上${n}`);
+  toast(pt ? `已在隔間牆加上${n}，牆會自動開洞` : `已在${SN[sd]}加上${n}`);
 }
 function dsSetupInit() {
   dsTools();
@@ -223,9 +257,19 @@ function dsSetupInit() {
       return;
     }
     if (MK[dsTool]) {
-      const n = nearSide(x, y);
-      if (n.d > Math.max(S.room.w, S.room.d) * 0.12) {
-        toast('請點靠近外牆的地方');
+      const n = nearSide(x, y),
+        pw = nearPart(x, y),
+        lim = Math.max(S.room.w, S.room.d) * 0.12;
+      if (pw && pw.d <= n.d && pw.d < lim) {
+        if (dsTool === 'main') {
+          toast('大門要放在外牆；隔間牆上請用「門」');
+          return;
+        }
+        dsAddOpening(dsTool, null, null, [x, y]);
+        return;
+      }
+      if (n.d > lim) {
+        toast('請點靠近牆的地方（外牆或隔間牆都可以）');
         return;
       }
       dsAddOpening(dsTool, n.sd, n.pos);
@@ -249,8 +293,10 @@ function dsSetupInit() {
       dsDrag.zone[3] = s(clamp(y, 0, S.room.d));
       dsSetupDraw();
     } else if (dsDrag.o) {
-      const n = nearSide(x, y);
-      placeOnSide(dsDrag.o, n.sd, n.pos);
+      const n = nearSide(x, y),
+        pw = nearPart(x, y);
+      if (pw && pw.d < n.d && !dsDrag.o.main) snapWall(dsDrag.o, x, y);
+      else placeOnSide(dsDrag.o, n.sd, n.pos);
       dsDrag.moved = true;
       dsSetupDraw();
     } else if (dsDrag.z) {
@@ -332,7 +378,8 @@ function dsSetupInit() {
       if (!it) return;
       commit();
       it.w = clamp(+e.target.value || it.w, 40, 600);
-      placeOnSide(it, perimSide(it) || 'T', perimSide(it) === 'L' || perimSide(it) === 'R' ? it.y : it.x);
+      if (it.wid) snapWall(it, it.x, it.y);
+      else placeOnSide(it, perimSide(it) || 'T', perimSide(it) === 'L' || perimSide(it) === 'R' ? it.y : it.x);
       all();
       dsSetupDraw();
     } else if (e.target.id === 'dsSZ') {
@@ -399,6 +446,8 @@ function dsZoneWalls(P, z) {
         dup.y1 = Math.min(dup.y1, dup.y2, w.y1);
         dup.y2 = Math.max(dup.y1, dup.y2, w.y2);
       }
+      P.rects.push(dsWallRect(w));
+      made.push([sd, w]);
       return;
     }
     P.walls.push(w);
@@ -406,19 +455,38 @@ function dsZoneWalls(P, z) {
     made.push([sd, w]);
   });
   if (!made.length) return;
-  /* door on the longest new wall, at the end nearer the entrance */
-  const [sd, w] = made.sort((a, b) => Math.hypot(b[1].x2 - b[1].x1, b[1].y2 - b[1].y1) - Math.hypot(a[1].x2 - a[1].x1, a[1].y2 - a[1].y1))[0],
-    hz = sd === 'T' || sd === 'B',
-    dw = z.t === 'bath' ? 80 : 90,
-    a0 = hz ? w.x1 : w.y1,
-    a1 = hz ? w.x2 : w.y2,
-    ex = ent ? (hz ? ent.x : ent.y) : (a0 + a1) / 2,
-    pos = Math.abs(ex - (a0 + 15 + dw / 2)) <= Math.abs(ex - (a1 - 15 - dw / 2)) ? a0 + 15 + dw / 2 : a1 - 15 - dw / 2,
-    into = { T: [0, 1], B: [0, -1], L: [1, 0], R: [-1, 0] }[sd];
-  const dd = { type: 'door', x: hz ? pos : w.x1, y: hz ? w.y1 : pos, rot: rotOf(-into[0], -into[1]), w: dw, d: t + 2, pri: 1, wall: true };
-  P.out.push(dd);
-  dsOpening(P, { ...dd, id: -1, h: 210, elev: 0, wid: 1 });
-  P.notes.push(`${ZT[z.t][0]}四周加隔間牆，門開在${SN[sd]}靠${ent ? '大門' : '角落'}那一端`);
+  /* door: on a new wall whose outside is open space (not another enclosed room), as close to the entrance as possible */
+  const dw = z.t === 'bath' ? 80 : 90,
+    W = S.room.w,
+    D = S.room.d,
+    encl = (P.encl || []).filter(q => q !== z.r),
+    ex = ent ? [ent.x, ent.y] : [W / 2, D / 2];
+  let best = null;
+  made.forEach(([sd, w]) => {
+    const hz = sd === 'T' || sd === 'B',
+      a0 = hz ? w.x1 : w.y1,
+      a1 = hz ? w.x2 : w.y2,
+      out = { T: [0, -1], B: [0, 1], L: [-1, 0], R: [1, 0] }[sd];
+    for (let p = a0 + 10 + dw / 2; p <= a1 - 10 - dw / 2; p += 10) {
+      const x = hz ? p : w.x1,
+        y = hz ? w.y1 : p,
+        o0 = t / 2 + 2,
+        band = hz
+          ? [p - dw / 2, Math.min(y + out[1] * o0, y + out[1] * 90), p + dw / 2, Math.max(y + out[1] * o0, y + out[1] * 90)]
+          : [Math.min(x + out[0] * o0, x + out[0] * 90), p - dw / 2, Math.max(x + out[0] * o0, x + out[0] * 90), p + dw / 2];
+      if (band[0] < 0 || band[1] < 0 || band[2] > W || band[3] > D) continue;
+      if (encl.some(q => dsOv(band, q, 1)) || P.rects.some(q => dsOv(band, q, 1))) continue;
+      const c = Math.hypot(x - ex[0], y - ex[1]);
+      if (!best || c < best.c) best = { c, sd, w, x, y };
+    }
+  });
+  if (best) {
+    const into = { T: [0, 1], B: [0, -1], L: [1, 0], R: [-1, 0] }[best.sd],
+      dd = { type: z.t === 'bath' ? 'slide' : 'door', x: best.x, y: best.y, rot: rotOf(-into[0], -into[1]), w: dw, d: t + 2, pri: 1, wall: true };
+    P.out.push(dd);
+    dsOpening(P, { ...dd, id: -1, h: 210, elev: 0, wid: 1 });
+    P.notes.push(`${ZT[z.t][0]}四周加隔間牆，門開在${SN[best.sd]}、朝向走道${ent ? '靠大門那側' : ''}`);
+  } else P.notes.push(`${ZT[z.t][0]}找不到能開門又不擋路的位置，請手動加門`);
   z.inner = [r[0] + (vs.includes('L') ? t / 2 : 0), r[1] + (vs.includes('T') ? t / 2 : 0), r[2] - (vs.includes('R') ? t / 2 : 0), r[3] - (vs.includes('B') ? t / 2 : 0)];
 }
 function dsKitchen(P, o) {
@@ -427,10 +495,15 @@ function dsKitchen(P, o) {
     .map(sd => ({ sd, f: sideFree(P, sd, 160, 90).len }))
     .sort((a, b) => b.f - a.f)
     .map(q => q.sd);
-  if (!sides.length) return;
-  const k = dsWall(P, 'kitchen', sides, { cl: 100 }) || dsWall(P, 'kitchen', sides, { cl: 90, w: 180 });
-  if (!k) return;
-  P.notes.push(`流理台靠${SN[k.side]}，前方留 100 cm 工作走道`);
+  let k = sides.length ? dsWall(P, 'kitchen', sides, { cl: 100 }) || dsWall(P, 'kitchen', sides, { cl: 90, w: 180 }) : null;
+  if (k) P.notes.push(`流理台靠${SN[k.side]}，前方留 100 cm 工作走道`);
+  else {
+    /* no free solid wall (windows / doors): open kitchen with the counter along the open edge, like a bar facing the living room */
+    const all4 = ['T', 'B', 'L', 'R'];
+    k = dsWall(P, 'kitchen', all4, { cl: 100, virtOK: true }) || dsWall(P, 'kitchen', all4, { cl: 90, w: 180, virtOK: true });
+    if (!k) return;
+    P.notes.push(`牆面被窗和門佔掉了，改成開放式廚房：流理台沿著${SN[k.side]}當吧台`);
+  }
   const hz = k.side === 'T' || k.side === 'B',
     al = hz ? k.x : k.y;
   for (const sg of [1, -1]) if (dsWall(P, o.tier >= 3 ? 'fridge2' : 'fridge', [k.side], { at: al + sg * (k.w / 2 + 45), cl: 90 })) break;
@@ -464,6 +537,14 @@ function dsBath(P, o) {
   const s = sideFree(P, all4[0], 20, 10);
   dsPush(P, 'towel', all4[0] === 'L' ? z[0] : all4[0] === 'R' ? z[2] : s.mid, all4[0] === 'T' ? z[1] : all4[0] === 'B' ? z[3] : s.mid, 0, { pri: 3 });
 }
+function dsBalcony(P, o) {
+  const sides = ['T', 'B', 'L', 'R'].filter(s => !(P.virt || []).includes(s)),
+    all4 = sides.length ? sides : ['T', 'B', 'L', 'R'];
+  const r = dsWall(P, 'dryrack', all4, { cl: 40 }) || dsWall(P, 'dryrack', all4, { cl: 0 }) || dsWall(P, 'dryrack', all4, { cl: 0, w: 110 });
+  dsWall(P, 'washer', all4, { cl: 40, pri: 2, gap: 10 });
+  dsCorner(P, 'plant', 3, o);
+  P.notes.push(`陽台：${r ? '曬衣架靠' + SN[r.side] + '，' : ''}保留通道到陽台門`);
+}
 function dsEntry(P, o) {
   const sides = ['T', 'B', 'L', 'R'].filter(s => !(P.virt || []).includes(s));
   const sh = dsWall(P, 'shoe', sides.length ? sides : ['T', 'B', 'L', 'R'], { cl: 80 });
@@ -494,13 +575,15 @@ function dsEntryAuto(P, o) {
   if (sh) P.notes.push(`大門在${SN[sd]}，進門旁放鞋櫃，門前留約 1.2 m 玄關`);
   P.z = z0;
 }
-function dsZonePlan(P, o) {
-  const zs = dsZones()
+function dsZonePlan(P, o, zones) {
+  const zs = (zones || dsZones())
     .map(z => ({ ...z, r: zRect(z) }))
     .filter(z => z.r[2] - z.r[0] >= 60 && z.r[3] - z.r[1] >= 60);
   if (!zs.length) return null;
   zs.filter(z => z.t === 'keep').forEach(z => P.keepout.push(z.r));
-  if (o.walls) zs.filter(z => ['bed', 'kid', 'study', 'bath'].includes(z.t)).forEach(z => dsZoneWalls(P, z));
+  const EN = ['bed', 'kid', 'study', 'bath'];
+  P.encl = o.walls ? zs.filter(z => EN.includes(z.t)).map(z => z.r) : [];
+  if (o.walls) zs.filter(z => EN.includes(z.t)).forEach(z => dsZoneWalls(P, z));
   const fn = {
     living: dsLiving,
     bed: (p, q) => dsBedroom(p, q, false),
@@ -509,7 +592,8 @@ function dsZonePlan(P, o) {
     dining: dsDining,
     kitchen: dsKitchen,
     bath: dsBath,
-    entry: dsEntry
+    entry: dsEntry,
+    balcony: dsBalcony
   };
   zs.filter(z => fn[z.t])
     .sort((a, b) => ZORDER.indexOf(a.t) - ZORDER.indexOf(b.t))
@@ -519,7 +603,7 @@ function dsZonePlan(P, o) {
       fn[z.t](P, Object.assign({}, o, { no: P.virt }));
     });
   P.virt = null;
-  P.notes.unshift(`依照你的分區：${zs.map(z => ZT[z.t][0]).join('、')}`);
+  P.notes.unshift(`${zones ? '自動分區（由公到私）' : '依照你的分區'}：${zs.map(z => ZT[z.t][0]).join('、')}`);
   return zs;
 }
 /* 給 Claude 的指令：基本設定 */
@@ -536,4 +620,145 @@ function dsSetupText() {
       zs.map(z => `- ${ZT[z.t][0]}：x ${z.r[0]}～${z.r[2]}、y ${z.r[1]}～${z.r[3]}${z.t === 'keep' ? '（保持淨空，不放家具）' : ''}`).join('\n') +
       '\n';
   return t;
+}
+
+/* ---- 整間住宅：依大門位置自動分區（玄關→客廳→餐廚→衛浴走道→臥室） ---- */
+function entAlong() {
+  const W = S.room.w,
+    D = S.room.d,
+    long = W >= D,
+    L = long ? W : D,
+    ed = entDoor();
+  return { long, L, Sd: long ? D : W, eu: ed ? (long ? ed.x : ed.y) : 0, ev: ed ? (long ? ed.y : ed.x) : 0, ed };
+}
+/* partition walls that cut a shallow strip off one end (balcony, laundry) */
+function endStrips() {
+  const { long, L, Sd } = entAlong(),
+    res = [];
+  S.walls.forEach(w => {
+    const r = wrect(w),
+      across = long
+        ? r.x2 - r.x1 < r.y2 - r.y1 && r.y1 < 25 && r.y2 > Sd - 25
+        : r.y2 - r.y1 < r.x2 - r.x1 && r.x1 < 25 && r.x2 > Sd - 25;
+    if (!across) return;
+    const c = long ? (r.x1 + r.x2) / 2 : (r.y1 + r.y2) / 2;
+    if (c < 260) res.push({ lo: true, c, w, t: w.t || 12 });
+    else if (L - c < 260) res.push({ lo: false, c, w, t: w.t || 12 });
+  });
+  return res;
+}
+function dsHomeZones(o, vi) {
+  const { long, L: Lt, Sd, eu: euT } = entAlong(),
+    strips = endStrips(),
+    lo = strips.filter(q => q.lo).sort((a, b) => b.c - a.c)[0],
+    hi = strips.filter(q => !q.lo).sort((a, b) => a.c - b.c)[0],
+    A0 = lo ? lo.c + lo.t / 2 : 0,
+    B0 = hi ? hi.c - hi.t / 2 : Lt,
+    L = B0 - A0,
+    eu = euT - A0,
+    flip = eu > L / 2,
+    R = (u0, v0, u1, v1, t) => {
+      const a0 = flip ? [L - u1, L - u0] : [u0, u1],
+        a = [a0[0] + A0, a0[1] + A0];
+      return long ? { t, x1: a[0], y1: v0, x2: a[1], y2: v1 } : { t, x1: v0, y1: a[0], x2: v1, y2: a[1] };
+    },
+    raw = (u0, u1, t) => (long ? { t, x1: u0, y1: 0, x2: u1, y2: Sd } : { t, x1: 0, y1: u0, x2: Sd, y2: u1 });
+  const extra = [];
+  if (lo) extra.push(raw(0, lo.c - lo.t / 2, 'balcony'));
+  if (hi) extra.push(raw(hi.c + hi.t / 2, Lt, 'balcony'));
+  /* a door at the far end (balcony door in the partition, or on the outer end wall): keep a hall beside the bedroom to reach it */
+  const farExit = S.items.find(i => {
+    if (!isOpen(i.type) || CAT[i.type].s === 'window') return false;
+    const ut = long ? i.x : i.y,
+      u = flip ? L - (ut - A0) : ut - A0,
+      onStrip = (lo && i.wid === lo.w.id) || (hi && i.wid === hi.w.id),
+      onEnd = perimSide(i) && perimSide(i) === (long ? (flip ? 'L' : 'R') : flip ? 'T' : 'B');
+    return (onStrip || onEnd) && u > L - 40;
+  });
+  /* windows decide which long side keeps the light for living / bedrooms; wet areas go on the other side */
+  const wins = S.items.filter(i => perimSide(i) && !isDoorish(i.type)),
+    sideA = long ? 'T' : 'L',
+    nA = wins.filter(i => perimSide(i) === sideA).length,
+    nB = wins.filter(i => perimSide(i) === (long ? 'B' : 'R')).length;
+  let wetLow = nA <= nB;
+  if (vi === 1) wetLow = !wetLow;
+  const ed = entDoor(),
+    dside = ed ? perimSide(ed) : null,
+    eU = flip ? L - eu : eu,
+    nb = (o.need.kids || o.ppl >= 3) && Sd >= 560 ? 2 : 1,
+    study = nb === 1 && o.need.work && Sd >= 560,
+    twoPriv = (nb === 2 || study) && !farExit;
+  let Lpv = twoPriv
+    ? clamp(Math.round((L * (vi === 2 ? 0.38 : 0.34)) / 10) * 10, 300, 460)
+    : clamp(Math.round((L * (vi === 2 ? 0.42 : 0.38)) / 10) * 10, 300, 480);
+  if (L - Lpv < (twoPriv ? 520 : 420)) Lpv = Math.max(twoPriv ? 280 : 260, L - (twoPriv ? 520 : 420));
+  const Lpu = L - Lpv,
+    zs = [];
+  /* bath band: right before the private end; with two private rooms a full-width hall (100 cm) is kept in front of them */
+  const hasBath = L >= 760 && Sd >= 360,
+    cw = twoPriv ? 100 : 0,
+    bw = 220,
+    bv = Math.min(240, Sd - 140),
+    bu0 = Lpu - cw - bw;
+  /* main door on a long wall right where the bath would be: put the wet side on the opposite wall so the door never opens into it */
+  if (hasBath && dside && (long ? ['T', 'B'] : ['L', 'R']).includes(dside) && eU > bu0 - 70 && eU < Lpu + 70)
+    wetLow = dside === (long ? 'B' : 'R');
+  /* private end */
+  if (farExit) {
+    const ev = long ? farExit.y : farExit.x,
+      hw = Math.max(95, farExit.w + 15),
+      atLow = ev < Sd / 2,
+      hv = atLow ? [0, clamp(ev + farExit.w / 2 + 10, hw, Sd - 200)] : [clamp(ev - farExit.w / 2 - 10, 200, Sd - hw), Sd];
+    zs.push(R(Lpu, hv[0], L, hv[1], 'keep'));
+    zs.push(atLow ? R(Lpu, hv[1], L, Sd, 'bed') : R(Lpu, 0, L, hv[0], 'bed'));
+  } else if (nb === 2) {
+    zs.push(R(Lpu, 0, L, Math.round(Sd / 2), wetLow ? 'kid' : 'bed'), R(Lpu, Math.round(Sd / 2), L, Sd, wetLow ? 'bed' : 'kid'));
+  } else if (study) {
+    const c = Math.round(Sd * 0.6);
+    zs.push(wetLow ? R(Lpu, Sd - c, L, Sd, 'bed') : R(Lpu, 0, L, c, 'bed'), wetLow ? R(Lpu, 0, L, Sd - c, 'study') : R(Lpu, c, L, Sd, 'study'));
+  } else zs.push(R(Lpu, 0, L, Sd, 'bed'));
+  let pubEnd = Lpu;
+  if (hasBath) {
+    if (cw) zs.push(R(Lpu - cw, 0, Lpu, Sd, 'keep'));
+    zs.push(wetLow ? R(bu0, 0, bu0 + bw, bv, 'bath') : R(bu0, Sd - bv, bu0 + bw, Sd, 'bath'));
+    /* with a full hall in front of the bedrooms, the space beside the bath can be the kitchen */
+    const kt = cw && Sd - bv >= 300 && Lpu - cw - bw < 620 ? 'kitchen' : 'keep';
+    zs.push(wetLow ? R(bu0, bv, bu0 + bw, Sd, kt) : R(bu0, 0, bu0 + bw, Sd - bv, kt));
+    pubEnd = bu0;
+  } else if (twoPriv) {
+    zs.push(R(Lpu - 100, 0, Lpu, Sd, 'keep'));
+    pubEnd = Lpu - 100;
+  }
+  /* dining + kitchen next, living at the entrance */
+  if (pubEnd >= 560) {
+    const du = clamp(Math.round((pubEnd * 0.4) / 10) * 10, 250, 380),
+      d0 = pubEnd - du;
+    if (Sd >= 460) {
+      const kv = 220;
+      zs.push(wetLow ? R(d0, 0, pubEnd, kv, 'kitchen') : R(d0, Sd - kv, pubEnd, Sd, 'kitchen'));
+      zs.push(wetLow ? R(d0, kv, pubEnd, Sd, 'dining') : R(d0, 0, pubEnd, Sd - kv, 'dining'));
+    } else zs.push(R(d0, 0, pubEnd, Sd, Sd < 360 ? 'kitchen' : 'dining'));
+    zs.push(R(0, 0, d0, Sd, 'living'));
+  } else zs.push(R(0, 0, pubEnd, Sd, 'living'));
+  return [...extra, ...zs].map(z => ({ ...z, x1: Math.round(z.x1), y1: Math.round(z.y1), x2: Math.round(z.x2), y2: Math.round(z.y2) }));
+}
+/* where the main door looks straight into the room (until the first wall) */
+function entViewBand(walls) {
+  const ed = entDoor();
+  if (!ed) return null;
+  const f = fr_(ed),
+    W = S.room.w,
+    D = S.room.d,
+    hz = !f[0];
+  let L = Math.max(W, D);
+  walls.forEach(r => {
+    const band = hz ? [ed.x - ed.w / 2, Math.min(ed.y, ed.y + f[1] * L), ed.x + ed.w / 2, Math.max(ed.y, ed.y + f[1] * L)] : [Math.min(ed.x, ed.x + f[0] * L), ed.y - ed.w / 2, Math.max(ed.x, ed.x + f[0] * L), ed.y + ed.w / 2];
+    if (!dsOv(band, r, 0)) return;
+    const d = f[0] > 0 ? r[0] - ed.x : f[0] < 0 ? ed.x - r[2] : f[1] > 0 ? r[1] - ed.y : ed.y - r[3];
+    if (d > 15) L = Math.min(L, d);
+  });
+  const m = 60;
+  return hz
+    ? [ed.x - ed.w / 2 - m, Math.min(ed.y, ed.y + f[1] * L), ed.x + ed.w / 2 + m, Math.max(ed.y, ed.y + f[1] * L)]
+    : [Math.min(ed.x, ed.x + f[0] * L), ed.y - ed.w / 2 - m, Math.max(ed.x, ed.x + f[0] * L), ed.y + ed.w / 2 + m];
 }

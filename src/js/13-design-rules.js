@@ -35,7 +35,9 @@ const KB_SRC = {
   color: ['LINE TODAY｜臥室配色比例 60:30:10', 'https://today.line.me/tw/v2/amp/article/kEvXO3w'],
   bhg: ['BHG｜The 60-30-10 rule', 'https://www.bhg.com.au/60-30-10-rule'],
   cost: ['方格子｜2026 年裝修要花多少錢', 'https://vocus.cc/article/6a3defb9fd8978000197509e'],
-  trend: ['LINE TODAY｜2026 居家裝修趨勢', 'https://today.line.me/tw/v3/article/qoLYBwk']
+  trend: ['LINE TODAY｜2026 居家裝修趨勢', 'https://today.line.me/tw/v3/article/qoLYBwk'],
+  pubpriv: ['LINE TODAY｜公私區域分開、動線動靜分明', 'https://today.line.me/tw/v3/article/mW6Nzjr'],
+  entry2: ['LINE TODAY｜入門動線：進門→置物→脫鞋→主空間', 'https://today.line.me/tw/v3/article/1DrlR1m']
 };
 const DS_KB = [
   {
@@ -43,6 +45,12 @@ const DS_KB = [
     c: '動線',
     t: '從門口要能走到每件主要家具；一人通行 60–90 cm，主要走道 90 cm 以上，兩人錯身 110–120 cm',
     s: ['liv', 'flow', 'hg']
+  },
+  {
+    id: 'privacy',
+    c: '動線',
+    t: '公私分區：進門先經過玄關、客廳、餐廚等公共區，臥室等私領域放在離大門較遠、要轉進去的位置，一進門不要直接看到床',
+    s: ['pubpriv', 'flow', 'entry2']
   },
   { id: 'entry', c: '動線', t: '大門內側留約 1.2 m 玄關（至少 90–100 cm），一進門不要被家具擋住，鞋櫃放門邊', s: ['flow', 'liv'] },
   { id: 'gap', c: '動線', t: '大件家具之間留 60–90 cm 走道，不要只剩一條縫', s: ['hg', 'coo'] },
@@ -434,6 +442,15 @@ function dsCheck(w) {
   if (ei) {
     const g = sideGap(w, R_(ei), fr_(ei), [ei], 200);
     add('entry', g >= 100 ? 'ok' : g >= 70 ? 'warn' : 'bad', `大門內側淨空 ${g} cm${g < 100 ? '，進門會被擋到，建議 100–120 cm' : ''}`);
+  }
+  /* privacy: no bed in the straight view from the main door */
+  if (ei) {
+    const vb = entViewBand(w.walls),
+      bs = by(BEDS.concat(['bunk', 'crib']));
+    if (vb && bs.length) {
+      const seen = bs.filter(b => dsOv(R_(b), vb, 0));
+      add('privacy', seen.length ? 'bad' : 'ok', seen.length ? `一進大門就看到${nm(seen[0])}，臥室應該放在離大門較遠、要轉進去的位置（或加隔間／屏風）` : '從大門看進來看不到床，公私分區清楚');
+    }
   }
   /* living */
   by(SOFA).forEach(s => {

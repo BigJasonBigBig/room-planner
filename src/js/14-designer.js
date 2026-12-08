@@ -5,6 +5,7 @@ const DS_T = {
   kid: '兒童房／次臥',
   study: '書房',
   dining: '餐廳',
+  home: '整間住宅（依大門自動分區）',
   ld: '客餐廳（一廳兩用）',
   suite: '套房（臥室＋起居區）',
   none: '不放東西（只依照分區）'
@@ -98,7 +99,7 @@ function dsOpening(P, it) {
     P.win.add(it.id);
     return;
   }
-  let dep = isSwing(it.type) ? it.w + 15 : c.s === 'door2' ? it.w / 2 + 15 : 95;
+  let dep = isSwing(it.type) ? it.w + 15 : c.s === 'door2' ? it.w / 2 + 15 : c.s === 'slide' ? 50 : 95;
   if (it.main || (typeof entDoor === 'function' && it.id != null && it.id >= 0 && entDoor() === it)) dep = Math.max(dep, 125);
   sides.forEach(sg => P.keepout.push(zone(dep, sg)));
   if (['balcony', 'fold', 'window'].includes(c.s)) P.win.add(it.id);
@@ -185,7 +186,7 @@ function dsWall(P, type, sides, o = {}) {
         clear = o.cl ? dsFront(r, sd, o.cl) : null;
       if (!dsOK(P, r, c.h, { rug: isRug(type), clear })) continue;
       if (o.gap && P.placed.some(p => !p.rug && gapR(r, p.r) < o.gap && gapR(r, p.r) > 0.5)) continue;
-      const sc = Math.abs(a - pref) + si * (o.sideW || 5000);
+      const sc = Math.abs(a - pref) + si * (o.sideW || 5000) + (o.cost ? o.cost(r) : 0);
       if (!best || sc < best.sc) best = { sc, x, y, rot, sd, r };
     }
   });
@@ -369,7 +370,24 @@ function dsBedroom(P, o, kid) {
     .sort((a, b) => b.s - a.s);
   if (o.pick && sides[1] && sides[1].ok) sides.unshift(sides.splice(1, 1)[0]);
   const sides2 = sides.map(q => q.sd);
-  let bed = dsWall(P, bt, sides2, { cl: 60, sideW: 100000 }) || dsWall(P, 'bedS', sides2, { cl: 50, sideW: 100000 });
+  const vb = entViewBand([...S.walls.map(w => wrect(w)).map(q => [q.x1, q.y1, q.x2, q.y2]), ...P.rects]),
+    ed = entDoor(),
+    dbands = [...P.out.filter(i => i.type === 'door'), ...S.items.filter(i => isDoorish(i.type))].flatMap(i => {
+      const f = fr_(i),
+        dirs = i.wall || i.wid ? [f, [-f[0], -f[1]]] : [f];
+      return dirs.map(d =>
+        !d[0]
+          ? [i.x - i.w / 2 - 20, Math.min(i.y, i.y + d[1] * 420), i.x + i.w / 2 + 20, Math.max(i.y, i.y + d[1] * 420)]
+          : [Math.min(i.x, i.x + d[0] * 420), i.y - i.w / 2 - 20, Math.max(i.x, i.x + d[0] * 420), i.y + i.w / 2 + 20]
+      );
+    }),
+    zr = P.z,
+    bcost = r =>
+      (vb && dsOv(r, vb, 0) ? 4000 : 0) +
+      dbands.filter(b => dsOv(b, zr, 0)).reduce((s, b) => s + (dsOv(r, b, 0) ? 1500 : 0), 0) -
+      (ed ? Math.hypot((r[0] + r[2]) / 2 - ed.x, (r[1] + r[3]) / 2 - ed.y) * 1.2 : 0);
+  let bed =
+    dsWall(P, bt, sides2, { cl: 60, sideW: 300, cost: bcost }) || dsWall(P, 'bedS', sides2, { cl: 50, sideW: 300, cost: bcost });
   if (!bed) return;
   P.notes.push(`床頭靠${SN[bed.side]}，床尾留 60 cm 以上走道`);
   const back = ahead(bed, -bed.d / 2);
@@ -555,11 +573,14 @@ function dsPlan(o, vi, sub = 0) {
   const long = W >= D,
     L = long ? W : D;
   let split = null;
-  const zs = dsZonePlan(P, o);
+  const autoZ = o.type === 'home' && !dsZones().length ? dsHomeZones(o, vi) : null;
+  const zs = dsZonePlan(P, o, autoZ);
+  const ea = entAlong(),
+    entHigh = ea.ed && ea.eu > ea.L / 2;
   if (zs) {
     P.z = [0, 0, W, D];
     zs.filter(z => z.t !== 'keep').forEach(z => P.rects.push(z.r));
-    const rest = { living: [dsLiving], ld: [dsLiving, dsDining], suite: [dsLiving], bed: [(p, q) => dsBedroom(p, q, false)], kid: [(p, q) => dsBedroom(p, q, true)], study: [dsStudy], dining: [dsDining] }[o.type] || [];
+    const rest = { home: [], living: [dsLiving], ld: [dsLiving, dsDining], suite: [dsLiving], bed: [(p, q) => dsBedroom(p, q, false)], kid: [(p, q) => dsBedroom(p, q, true)], study: [dsStudy], dining: [dsDining] }[o.type] || [];
     rest.forEach(fn => {
       P.z = [0, 0, W, D];
       fn(P, o);
@@ -575,7 +596,8 @@ function dsPlan(o, vi, sub = 0) {
         w = long ? { x1: fr, y1: 0, x2: fr, y2: D, t, h: 0 } : { x1: 0, y1: fr, x2: W, y2: fr, t, h: 0 };
       P.walls.push(w);
       P.rects.push(long ? [fr - t / 2, 0, fr + t / 2, D] : [0, fr - t / 2, W, fr + t / 2]);
-      const dp = long ? { type: 'door', x: fr, y: D - 70, rot: 270 } : { type: 'door', x: W - 70, y: fr, rot: 0 };
+      const nearLow = ea.ed ? ea.ev < (long ? D : W) / 2 : false,
+        dp = long ? { type: 'door', x: fr, y: nearLow ? 70 : D - 70, rot: entHigh ? 90 : 270 } : { type: 'door', x: nearLow ? 70 : W - 70, y: fr, rot: entHigh ? 180 : 0 };
       const dd = Object.assign({ w: 90, d: t + 2, pri: 1, wall: true }, dp);
       P.out.push(dd);
       dsOpening(P, { ...dd, id: -1, h: 210, elev: 0, wid: 1 });
@@ -605,15 +627,28 @@ function dsPlan(o, vi, sub = 0) {
   else if (o.type === 'study') run(dsStudy, zA);
   else if (o.type === 'dining') run(dsDining, zA);
   else if (o.type === 'ld') {
-    run(dsLiving, zA, { no: [long ? 'R' : 'B'] });
-    run(dsDining, zB);
+    /* living at the entrance end, dining further in */
+    if (entHigh) {
+      run(dsLiving, zB, { no: [long ? 'L' : 'T'] });
+      run(dsDining, zA);
+    } else {
+      run(dsLiving, zA, { no: [long ? 'R' : 'B'] });
+      run(dsDining, zB);
+    }
   } else if (o.type === 'suite') {
-    run((p, q) => dsBedroom(p, q, false), zB);
-    run(o.need.work ? dsStudy : dsLiving, zA, { no: [long ? 'R' : 'B'] });
+    /* bedroom at the end away from the entrance */
+    if (entHigh) {
+      run((p, q) => dsBedroom(p, q, false), zA);
+      run(o.need.work ? dsStudy : dsLiving, zB, { no: [long ? 'L' : 'T'] });
+    } else {
+      run((p, q) => dsBedroom(p, q, false), zB);
+      run(o.need.work ? dsStudy : dsLiving, zA, { no: [long ? 'R' : 'B'] });
+    }
   }
   P.z = [0, 0, W, D];
   if (o.type !== 'dining' && o.type !== 'none') dsExtras(P, o);
   const plan = {
+    zones: autoZ,
     style: st,
     wall: STYLES[st].wall,
     floor: tier === 1 ? 'oak' : STYLES[st].floor,
@@ -724,6 +759,11 @@ function dsSvg(p) {
       hz = Math.abs(w.y1 - w.y2) < 1;
     return `<rect x="${Math.min(w.x1, w.x2) - (hz ? 0 : t / 2)}" y="${Math.min(w.y1, w.y2) - (hz ? t / 2 : 0)}" width="${hz ? Math.abs(w.x2 - w.x1) : t}" height="${hz ? t : Math.abs(w.y2 - w.y1)}" fill="#2a2925"/>`;
   };
+  (p.zones || []).forEach(z => {
+    const r = zRect(z),
+      [n, c] = ZT[z.t] || ZT.keep;
+    o += `<rect x="${r[0]}" y="${r[1]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}" fill="${c}" fill-opacity=".08" stroke="${c}" stroke-opacity=".6" stroke-width="${fs * 0.25}" stroke-dasharray="${fs} ${fs * 0.6}"/><text x="${r[0] + fs}" y="${r[1] + fs * 2.2}" font-size="${fs * 1.6}" fill="${c}" font-weight="700">${n}</text>`;
+  });
   S.walls.forEach(w => (o += wall(w)));
   (p.walls || []).forEach(w => (o += wall(w)));
   const keep = S.items.filter(i => DS_KEEP(i.type) || ($('dsKeep').checked && MOUNT(i.type) !== 'c')),
@@ -772,6 +812,10 @@ function dsShow(plans, src) {
 }
 function dsApply(p) {
   commit();
+  if (p.zones) {
+    S.ds = S.ds || {};
+    S.ds.zones = p.zones.map(z => ({ ...z }));
+  }
   const keep = $('dsKeep').checked;
   S.items = S.items.filter(i => DS_KEEP(i.type) || (keep && !p.replaceAll));
   if (p.style && STYLES[p.style]) {
@@ -1007,7 +1051,8 @@ $('bDs').onclick = () => {
     const W = S.room.w,
       D = S.room.d,
       a = (W * D) / 1e4;
-    $('dsType').value = a >= 24 ? 'ld' : a >= 13 ? 'living' : 'bed';
+    $('dsType').value = a >= 35 ? 'home' : a >= 24 ? 'ld' : a >= 13 ? 'living' : 'bed';
+    if (a >= 35) $('dsWalls').checked = true;
   }
   if (!$('dsType').querySelector('[value=none]'))
     $('dsType').insertAdjacentHTML('beforeend', `<option value="none">${DS_T.none}</option>`);
@@ -1094,3 +1139,7 @@ $('dsChkB').onclick = () => {
     `<div class="dsCard dsFull"><div class="dsTx"><b>目前設計的檢查結果</b><small>依照設計規則庫逐條檢查；⚠ 和 ✕ 是建議調整的地方</small>${dsCheckHtml(r, true)}</div></div>`;
 };
 $('dsType').addEventListener('change', () => ($('dsType').dataset.touched = 1));
+$('dsType').addEventListener('change', () => {
+  if ($('dsType').value === 'home' && !$('dsWalls').dataset.touched) $('dsWalls').checked = true;
+});
+$('dsWalls').addEventListener('change', () => ($('dsWalls').dataset.touched = 1));
