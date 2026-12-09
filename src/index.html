@@ -139,7 +139,7 @@
   <div class="chips" id="dsNeeds"></div>
   <div class="chips"><label class="chip"><input type="checkbox" id="dsWalls">可以幫我加隔間牆和門</label><label class="chip"><input type="checkbox" id="dsKeep">保留現有家具</label></div>
   <label class="f">其他想法<textarea id="dsIdea" rows="2" placeholder="例如：想放鋼琴、要有閱讀角、貓跳台、沙發不要背對門"></textarea></label>
-  <div class="row" style="margin-top:8px"><button id="dsAuto" class="pri">⚡ 一鍵自動配置（3 個方案）</button><button id="dsAsk">💬 請 Claude 設計</button><button id="dsChkB">🔍 檢查目前設計</button></div>
+  <div class="row" style="margin-top:8px"><button id="dsAuto" class="pri">⚡ 一鍵自動配置（3 個方案）</button><button id="dsAsk">💬 請 Claude 設計</button><button id="dsChkB">🔍 檢查目前設計</button><button id="dsReset" title="把房間裡的家具和之前自動加的隔間牆清掉，再重新產生方案（可以復原）">🧹 清空重新設計</button></div>
   <div id="dsAskBox" hidden><p class="tip">① 按「複製設計指令」貼給 Claude（或按「在 Claude 開啟」）② 把 Claude 回覆的 JSON 貼到下面，會自動顯示方案。指令裡已經附上房間尺寸、牆、門窗位置和可用的家具清單。</p>
     <div class="row"><button id="dsCopy">複製設計指令</button><button id="dsOpen">在 Claude 開啟</button></div>
     <textarea id="dsJ" rows="4" placeholder="把 Claude 回覆的 JSON 貼在這裡"></textarea><div class="row" style="margin-top:6px"><button id="dsPrev">顯示方案</button></div></div>

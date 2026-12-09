@@ -100,7 +100,8 @@ function dsOpening(P, it) {
     return;
   }
   let dep = isSwing(it.type) ? it.w + 15 : c.s === 'door2' ? it.w / 2 + 15 : c.s === 'slide' ? 50 : 95;
-  if (it.main || (typeof entDoor === 'function' && it.id != null && it.id >= 0 && entDoor() === it)) dep = Math.max(dep, 125);
+  if (it.main || (typeof entDoor === 'function' && it.id != null && it.id >= 0 && entDoor() === it))
+    dep = Math.max(dep, 125);
   sides.forEach(sg => P.keepout.push(zone(dep, sg)));
   if (['balcony', 'fold', 'window'].includes(c.s)) P.win.add(it.id);
 }
@@ -386,8 +387,22 @@ function dsBedroom(P, o, kid) {
       (vb && dsOv(r, vb, 0) ? 4000 : 0) +
       dbands.filter(b => dsOv(b, zr, 0)).reduce((s, b) => s + (dsOv(r, b, 0) ? 1500 : 0), 0) -
       (ed ? Math.hypot((r[0] + r[2]) / 2 - ed.x, (r[1] + r[3]) / 2 - ed.y) * 1.2 : 0);
+  /* narrow room: a single bed goes into a corner so one side keeps a real walkway; pick the end away from the room's door */
+  const across = sd => (sd === 'T' || sd === 'B' ? zw : zd),
+    narrowBed = !kid && CAT[bt].w < 140 && across(sides2[0]) - CAT[bt].w < 130;
+  let at;
+  if (narrowBed) {
+    const dr = [...P.out, ...S.items].find(
+        i =>
+          isDoorish(i.type) &&
+          dsOv([i.x - 5, i.y - 5, i.x + 5, i.y + 5], [z[0] - 15, z[1] - 15, z[2] + 15, z[3] + 15], 0)
+      ),
+      hz = sides2[0] === 'T' || sides2[0] === 'B';
+    at = dr ? ((hz ? dr.x : dr.y) > (hz ? (z[0] + z[2]) / 2 : (z[1] + z[3]) / 2) ? 'lo' : 'hi') : 'lo';
+  }
   let bed =
-    dsWall(P, bt, sides2, { cl: 60, sideW: 300, cost: bcost }) || dsWall(P, 'bedS', sides2, { cl: 50, sideW: 300, cost: bcost });
+    dsWall(P, bt, sides2, { cl: 60, sideW: 300, cost: bcost, at }) ||
+    dsWall(P, 'bedS', sides2, { cl: 50, sideW: 300, cost: bcost });
   if (!bed) return;
   P.notes.push(`床頭靠${SN[bed.side]}，床尾留 60 cm 以上走道`);
   const back = ahead(bed, -bed.d / 2);
@@ -563,24 +578,40 @@ function dsPlan(o, vi, sub = 0) {
     D = S.room.d,
     area = (W * D) / 1e4,
     ping = area / 3.3058;
-  o = Object.assign({}, o, { rng, var: sub ? 40 + sub * 50 : [0, 90, 180][vi] || 60, pick: (vi + sub) % 2 === 1 });
+  o = Object.assign({}, o, {
+    rng,
+    var: sub ? 40 + sub * 50 : [0, 90, 180][vi] || 60,
+    pick: (vi + sub + (o.round || 0)) % 2 === 1
+  });
   const st =
       o.style ||
-      [o.need.kids ? 'nordic' : o.need.work ? 'modern' : 'nordic', 'muji', 'american', 'modern', 'industrial'][vi],
+      [o.need.kids ? 'nordic' : o.need.work ? 'modern' : 'nordic', 'muji', 'american', 'modern', 'industrial'][
+        (vi + (o.round || 0) * 3) % 5
+      ],
     tier = o.budget ? (o.budget / ping < 20000 ? 1 : o.budget / ping < 45000 ? 2 : 3) : 2;
   o.style = st;
   o.tier = tier;
   const long = W >= D,
     L = long ? W : D;
   let split = null;
-  const autoZ = o.type === 'home' && !dsZones().length ? dsHomeZones(o, vi) : null;
+  const autoZ = o.type === 'home' && !dsZones().length ? dsHomeZones(o, (vi + (o.round || 1) - 1) % 3) : null;
   const zs = dsZonePlan(P, o, autoZ);
   const ea = entAlong(),
     entHigh = ea.ed && ea.eu > ea.L / 2;
   if (zs) {
     P.z = [0, 0, W, D];
     zs.filter(z => z.t !== 'keep').forEach(z => P.rects.push(z.r));
-    const rest = { home: [], living: [dsLiving], ld: [dsLiving, dsDining], suite: [dsLiving], bed: [(p, q) => dsBedroom(p, q, false)], kid: [(p, q) => dsBedroom(p, q, true)], study: [dsStudy], dining: [dsDining] }[o.type] || [];
+    const rest =
+      {
+        home: [],
+        living: [dsLiving],
+        ld: [dsLiving, dsDining],
+        suite: [dsLiving],
+        bed: [(p, q) => dsBedroom(p, q, false)],
+        kid: [(p, q) => dsBedroom(p, q, true)],
+        study: [dsStudy],
+        dining: [dsDining]
+      }[o.type] || [];
     rest.forEach(fn => {
       P.z = [0, 0, W, D];
       fn(P, o);
@@ -597,7 +628,9 @@ function dsPlan(o, vi, sub = 0) {
       P.walls.push(w);
       P.rects.push(long ? [fr - t / 2, 0, fr + t / 2, D] : [0, fr - t / 2, W, fr + t / 2]);
       const nearLow = ea.ed ? ea.ev < (long ? D : W) / 2 : false,
-        dp = long ? { type: 'door', x: fr, y: nearLow ? 70 : D - 70, rot: entHigh ? 90 : 270 } : { type: 'door', x: nearLow ? 70 : W - 70, y: fr, rot: entHigh ? 180 : 0 };
+        dp = long
+          ? { type: 'door', x: fr, y: nearLow ? 70 : D - 70, rot: entHigh ? 90 : 270 }
+          : { type: 'door', x: nearLow ? 70 : W - 70, y: fr, rot: entHigh ? 180 : 0 };
       const dd = Object.assign({ w: 90, d: t + 2, pri: 1, wall: true }, dp);
       P.out.push(dd);
       dsOpening(P, { ...dd, id: -1, h: 210, elev: 0, wid: 1 });
@@ -792,10 +825,14 @@ function dsShow(plans, src) {
     D = S.room.d,
     ping = (W * D) / 1e4 / 3.3058,
     bud = +$('dsBud').value || 0;
-  $('dsRes').innerHTML = plans
-    .map((p, i) => {
-      p.cost = p.cost || dsCost(p, ping);
-      return `<div class="dsCard"><div class="dsPv">${dsSvg(p)}</div><div class="dsTx"><b>${src === 'ai' ? 'Claude 的方案' : '方案 ' + 'ABC'[i]}・${STYLES[p.style] ? STYLES[p.style].n : ''}</b>
+  $('dsRes').innerHTML =
+    (src === 'auto'
+      ? `<div class="dsResBar"><span>都不滿意？</span><button data-dsx="again">🔄 換一批方案</button><button data-dsx="reset">🧹 清空房間重新設計</button></div>`
+      : '') +
+    plans
+      .map((p, i) => {
+        p.cost = p.cost || dsCost(p, ping);
+        return `<div class="dsCard"><div class="dsPv">${dsSvg(p)}</div><div class="dsTx"><b>${src === 'ai' ? 'Claude 的方案' : '方案 ' + 'ABC'[i]}・${STYLES[p.style] ? STYLES[p.style].n : ''}</b>
     <small>${p.items.filter(x => MOUNT(x.type) === 'f').length} 件家具・${FLOORS[p.floor].n}・${CEIL[p.ceil].n}${p.walls && p.walls.length ? '・新增 ' + p.walls.length + ' 道牆' : ''}</small>
     <div class="dsCost">預估 ${money(p.cost.all)}${bud ? (p.cost.all <= bud ? ' <span class="ok">在預算內</span>' : ' <span class="bad">超出預算</span>') : ''}<small>（家具 ${money(p.cost.fu)}＋地板天花隔間油漆 ${money(p.cost.mat)}＋工資雜項 ${money(p.cost.misc)}，和右側估價同一算法）</small></div>
     ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}<ul>${(p.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${(() => {
@@ -807,16 +844,32 @@ function dsShow(plans, src) {
       }
       return dsCheckHtml(p.chk, false);
     })()}<button class="pri" data-dsa="${i}">套用這個方案</button></div></div>`;
-    })
-    .join('');
+      })
+      .join('');
+}
+/* remove what an earlier auto design added: its partition walls (and the doors in them), and optionally its furniture and auto zones */
+function dsDropDesign(all) {
+  const ids = new Set(S.walls.filter(w => w.src === 'ds').map(w => w.id));
+  S.walls = S.walls.filter(w => !ids.has(w.id));
+  S.items = S.items.filter(i => !(i.wid && ids.has(i.wid)));
+  if (all) {
+    S.items = S.items.filter(i => DS_KEEP(i.type));
+    if (S.ds && S.ds.auto) {
+      S.ds.zones = [];
+      S.ds.auto = false;
+    }
+  }
+  return ids.size;
 }
 function dsApply(p) {
   commit();
   if (p.zones) {
     S.ds = S.ds || {};
     S.ds.zones = p.zones.map(z => ({ ...z }));
+    S.ds.auto = true;
   }
   const keep = $('dsKeep').checked;
+  if (!keep || p.replaceAll) dsDropDesign(false);
   S.items = S.items.filter(i => DS_KEEP(i.type) || (keep && !p.replaceAll));
   if (p.style && STYLES[p.style]) {
     S.style = p.style;
@@ -832,7 +885,7 @@ function dsApply(p) {
   }
   if (p.fx) S.fx = Object.assign(fxOf(), p.fx);
   (p.walls || []).forEach(w => {
-    const n = { id: wuid++, x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, t: w.t || 12, h: w.h || 0 };
+    const n = { id: wuid++, x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, t: w.t || 12, h: w.h || 0, src: 'ds' };
     normW(n);
     S.walls.push(n);
   });
@@ -873,9 +926,29 @@ function dsForm() {
     walls: $('dsWalls').checked,
     keep: $('dsKeep').checked,
     idea: $('dsIdea').value.trim(),
-    seed: Date.now() % 100000
+    seed: Date.now() % 100000,
+    round: dsRound
   };
 }
+/* read room words in 「其他想法」: bed + bath / living asks for a whole home with zones */
+function dsIdeaType(f) {
+  const t = f.idea || '',
+    bed = /床|臥室|臥房|睡/.test(t),
+    bath = /浴|廁|衛/.test(t),
+    liv = /客廳|沙發/.test(t),
+    kit = /廚/.test(t);
+  if (dsZones().length && !(S.ds && S.ds.auto)) return '';
+  if (bed && (bath || liv) && f.type !== 'home') {
+    f.type = 'home';
+    f.walls = true;
+    $('dsType').value = 'home';
+    $('dsWalls').checked = true;
+    const w = [bath && '浴室', bed && '臥室', liv && '客廳', kit && '廚房'].filter(Boolean).join('、');
+    return `依「其他想法」要有${w}，改用「整間住宅」分區並加隔間牆`;
+  }
+  return '';
+}
+let dsRound = 0;
 function dsPrompt() {
   const f = dsForm(),
     W = S.room.w,
@@ -1068,6 +1141,27 @@ $('bDs').onclick = () => {
 };
 $('dsAuto').onclick = () => {
   const f = dsForm();
+  dsRound++;
+  const ideaNote = dsIdeaType(f);
+  /* plan as if the walls / zones of an earlier auto design were gone (they are replaced when a plan is applied) */
+  const keepOld = f.keep,
+    sv = { walls: S.walls, items: S.items, zones: S.ds && S.ds.zones, auto: S.ds && S.ds.auto };
+  if (!keepOld) {
+    dsDropDesign(false);
+    if (S.ds && S.ds.auto) {
+      S.ds.zones = [];
+      S.ds.auto = false;
+    }
+  }
+  const restore = () => {
+    if (keepOld) return;
+    S.walls = sv.walls;
+    S.items = sv.items;
+    if (S.ds) {
+      S.ds.zones = sv.zones;
+      S.ds.auto = sv.auto;
+    }
+  };
   let plans = [];
   try {
     plans = [0, 1, 2].map(i => {
@@ -1086,11 +1180,14 @@ $('dsAuto').onclick = () => {
     });
   } catch (e) {
     console.warn(e);
+    restore();
     toast('自動配置失敗：' + e.message);
     return;
   }
   if (f.style) plans.forEach((p, i) => p.notes.unshift(['標準配置', '換個擺法', '再換一種'][i]));
+  if (ideaNote) plans.forEach(p => p.notes.unshift(ideaNote));
   dsShow(plans, 'auto');
+  restore();
   $('dsAskBox').hidden = true;
   $('dsRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
@@ -1129,8 +1226,28 @@ $('dsJ').addEventListener('paste', () => setTimeout(dsRead, 30));
 $('dsRes').addEventListener('click', e => {
   const b = e.target.closest('[data-dsa]');
   if (b) dsApply(dsPlans[+b.dataset.dsa]);
+  const x = e.target.closest('[data-dsx]');
+  if (x && x.dataset.dsx === 'again') $('dsAuto').click();
+  if (x && x.dataset.dsx === 'reset') dsReset();
 });
 $('dsClose').onclick = () => $('dsDlg').close();
+/* clear the furniture and the walls an earlier design added, then design again from scratch */
+function dsReset() {
+  const nf = S.items.filter(i => !DS_KEEP(i.type)).length,
+    nw = S.walls.filter(w => w.src === 'ds').length;
+  if (!nf && !nw) {
+    $('dsAuto').click();
+    return;
+  }
+  commit();
+  dsDropDesign(true);
+  if ($('dsKeep').checked) $('dsKeep').checked = false;
+  all();
+  dsSetupDraw();
+  $('dsAuto').click();
+  toast(`已清空 ${nf} 件家具${nw ? '、' + nw + ' 道自動加的隔間牆' : ''}，重新設計；要找回原本的可以按「復原」`);
+}
+$('dsReset').onclick = dsReset;
 $('dsChkB').onclick = () => {
   const w = dsWorld(null);
   const r = dsCheck(w);

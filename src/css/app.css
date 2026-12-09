@@ -1367,3 +1367,20 @@ button {
     height: 240px;
   }
 }
+
+.dsResBar {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.dsResBar span {
+  font-size: 13px;
+  color: var(--mut);
+  margin-right: auto;
+}

@@ -52,7 +52,12 @@ const DS_KB = [
     t: '公私分區：進門先經過玄關、客廳、餐廚等公共區，臥室等私領域放在離大門較遠、要轉進去的位置，一進門不要直接看到床',
     s: ['pubpriv', 'flow', 'entry2']
   },
-  { id: 'entry', c: '動線', t: '大門內側留約 1.2 m 玄關（至少 90–100 cm），一進門不要被家具擋住，鞋櫃放門邊', s: ['flow', 'liv'] },
+  {
+    id: 'entry',
+    c: '動線',
+    t: '大門內側留約 1.2 m 玄關（至少 90–100 cm），一進門不要被家具擋住，鞋櫃放門邊',
+    s: ['flow', 'liv']
+  },
   { id: 'gap', c: '動線', t: '大件家具之間留 60–90 cm 走道，不要只剩一條縫', s: ['hg', 'coo'] },
   { id: 'sofaTable', c: '客廳', t: '沙發與茶几之間約 30–45 cm，方便伸手也好蹲下拿東西', s: ['tv', 'coo'] },
   { id: 'tableTv', c: '客廳', t: '茶几到電視櫃留 75–120 cm 走道', s: ['tv', 'flow'] },
@@ -441,7 +446,11 @@ function dsCheck(w) {
     ei = ed0 && its.find(i => i.id === ed0.id);
   if (ei) {
     const g = sideGap(w, R_(ei), fr_(ei), [ei], 200);
-    add('entry', g >= 100 ? 'ok' : g >= 70 ? 'warn' : 'bad', `大門內側淨空 ${g} cm${g < 100 ? '，進門會被擋到，建議 100–120 cm' : ''}`);
+    add(
+      'entry',
+      g >= 100 ? 'ok' : g >= 70 ? 'warn' : 'bad',
+      `大門內側淨空 ${g} cm${g < 100 ? '，進門會被擋到，建議 100–120 cm' : ''}`
+    );
   }
   /* privacy: no bed in the straight view from the main door */
   if (ei) {
@@ -449,7 +458,13 @@ function dsCheck(w) {
       bs = by(BEDS.concat(['bunk', 'crib']));
     if (vb && bs.length) {
       const seen = bs.filter(b => dsOv(R_(b), vb, 0));
-      add('privacy', seen.length ? 'bad' : 'ok', seen.length ? `一進大門就看到${nm(seen[0])}，臥室應該放在離大門較遠、要轉進去的位置（或加隔間／屏風）` : '從大門看進來看不到床，公私分區清楚');
+      add(
+        'privacy',
+        seen.length ? 'bad' : 'ok',
+        seen.length
+          ? `一進大門就看到${nm(seen[0])}，臥室應該放在離大門較遠、要轉進去的位置（或加隔間／屏風）`
+          : '從大門看進來看不到床，公私分區清楚'
+      );
     }
   }
   /* living */
